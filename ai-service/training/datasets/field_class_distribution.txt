@@ -1,0 +1,72 @@
+images: 3524 (field_train 2448, field_test 1076)
+
+per crop:
+split       field_train  field_test
+crop                               
+apple               189          83
+cherry               39          18
+corn                258         112
+grape               739         321
+peach                77          33
+pepper               90          41
+potato              476         210
+strawberry           67          29
+tomato              513         229
+
+photos per crop and source:
+source      gvlid  plantdoc  potato_field
+crop                                     
+apple           0       272             0
+cherry          0        57             0
+corn            0       370             0
+grape         927       133             0
+peach           0       110             0
+pepper          0       131             0
+potato          0       216           470
+strawberry      0        96             0
+tomato          0       742             0
+
+per class:
+split                                            name  field_train  field_test
+class_id                                                                      
+0                                    apple/apple_scab           65          28
+1                                     apple/black_rot            0           0
+2                              apple/cedar_apple_rust           61          27
+3                                       apple/healthy           63          28
+4                                   blueberry/healthy            0           0
+5                               cherry/powdery_mildew            0           0
+6                                      cherry/healthy           39          18
+7            corn/cercospora_leaf_spot_gray_leaf_spot           47          21
+8                                    corn/common_rust           80          35
+9                           corn/northern_leaf_blight          131          56
+10                                       corn/healthy            0           0
+11                                    grape/black_rot          112          50
+12                           grape/esca_black_measles          207          93
+13             grape/leaf_blight_isariopsis_leaf_spot          161          69
+14                                      grape/healthy          259         109
+15               orange/haunglongbing_citrus_greening            0           0
+16                               peach/bacterial_spot            0           0
+17                                      peach/healthy           77          33
+18                              pepper/bacterial_spot           48          22
+19                                     pepper/healthy           42          19
+20                                potato/early_blight           82          34
+21                                 potato/late_blight          259         111
+22                                     potato/healthy          135          65
+23                                  raspberry/healthy            0           0
+24                                    soybean/healthy            0           0
+25                              squash/powdery_mildew            0           0
+26                             strawberry/leaf_scorch            0           0
+27                                 strawberry/healthy           67          29
+28                              tomato/bacterial_spot           77          33
+29                                tomato/early_blight           58          30
+30                                 tomato/late_blight           77          34
+31                                   tomato/leaf_mold           63          27
+32                          tomato/septoria_leaf_spot          104          45
+33        tomato/spider_mites two-spotted_spider_mite            1           1
+34                                 tomato/target_spot            0           0
+35               tomato/tomato_yellow_leaf_curl_virus           51          24
+36                         tomato/tomato_mosaic_virus           38          16
+37                                     tomato/healthy           44          19
+
+classes without any field photo (11): apple/black_rot, blueberry/healthy, cherry/powdery_mildew, corn/healthy, orange/haunglongbing_citrus_greening, peach/bacterial_spot, raspberry/healthy, soybean/healthy, squash/powdery_mildew, strawberry/leaf_scorch, tomato/target_spot
+classes with fewer than 10 test photos: tomato/spider_mites two-spotted_spider_mite

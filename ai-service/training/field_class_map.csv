@@ -1,0 +1,40 @@
+source,source_class,class_id,include,note
+plantdoc,Apple Scab Leaf,0,yes,
+plantdoc,Apple rust leaf,2,yes,
+plantdoc,Apple leaf,3,yes,"PlantDoc ""leaf"" folders are treated as healthy"
+plantdoc,Blueberry leaf,4,no,single-class crop: no diagnosis
+plantdoc,Cherry leaf,6,yes,PlantDoc has no cherry powdery mildew folder
+plantdoc,Corn Gray leaf spot,7,yes,
+plantdoc,Corn rust leaf,8,yes,
+plantdoc,Corn leaf blight,9,yes,assumed northern leaf blight; PlantDoc does not say which blight
+plantdoc,Peach leaf,17,yes,PlantDoc has no peach bacterial spot folder
+plantdoc,Bell_pepper leaf spot,18,yes,assumed bacterial spot
+plantdoc,Bell_pepper leaf,19,yes,
+plantdoc,Potato leaf early blight,20,yes,
+plantdoc,Potato leaf late blight,21,yes,
+plantdoc,Raspberry leaf,23,no,single-class crop: no diagnosis
+plantdoc,Soyabean leaf,24,no,single-class crop: no diagnosis
+plantdoc,Squash Powdery mildew leaf,25,no,single-class crop: no diagnosis
+plantdoc,Strawberry leaf,27,yes,PlantDoc has no strawberry leaf scorch folder
+plantdoc,Tomato leaf bacterial spot,28,yes,
+plantdoc,Tomato Early blight leaf,29,yes,
+plantdoc,Tomato leaf late blight,30,yes,
+plantdoc,Tomato mold leaf,31,yes,
+plantdoc,Tomato Septoria leaf spot,32,yes,
+plantdoc,Tomato two spotted spider mites leaf,33,yes,only 2 images in PlantDoc
+plantdoc,Tomato leaf yellow virus,35,yes,assumed yellow leaf curl virus
+plantdoc,Tomato leaf mosaic virus,36,yes,
+plantdoc,Tomato leaf,37,yes,"PlantDoc ""leaf"" folders are treated as healthy"
+plantdoc,grape leaf black rot,11,yes,
+plantdoc,grape leaf,14,yes,"PlantDoc ""leaf"" folders are treated as healthy"
+gvlid,Black rot,11,yes,
+gvlid,esca,12,yes,
+gvlid,leaf blight,13,yes,"assumed Isariopsis leaf spot, the grape leaf blight of PlantVillage"
+gvlid,healthy,14,yes,
+potato_field,Healthy,22,yes,
+potato_field,Phytopthora,21,yes,Phytophthora infestans causes late blight
+potato_field,Fungi,20,no,"many fungal diseases, early blight cannot be told apart"
+potato_field,Bacteria,20,no,not in the 38 classes
+potato_field,Nematode,20,no,not in the 38 classes
+potato_field,Pest,20,no,not in the 38 classes
+potato_field,Virus,20,no,not in the 38 classes

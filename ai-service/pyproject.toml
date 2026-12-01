@@ -17,6 +17,7 @@ select = ["E", "F", "I", "UP", "B", "N", "ANN", "T20", "ERA001", "C901", "PLR200
 "tests/test_health.py" = ["PLR2004"]
 "tests/test_labels.py" = ["PLR2004"]
 "tests/test_predict_mock.py" = ["PLR2004"]
+"tests/test_prepare_field_testset.py" = ["PLR2004"]
 "tests/test_prepare_plantvillage.py" = ["PLR2004"]
 "tests/test_risk_mock.py" = ["PLR2004"]
 "tests/test_weather_rules.py" = ["N", "PLR2004"]
