@@ -72,6 +72,16 @@ def diagnosable_crops(labels: list[Label]) -> list[str]:
     return sorted(classes_per_crop[classes_per_crop >= MIN_CLASSES_FOR_DIAGNOSIS].index)
 
 
+def filter_source(manifest: pd.DataFrame, source: str | None) -> pd.DataFrame:
+    """Keep only the photos of one source (None keeps all). Used for leave-one-source-out."""
+    if source is None:
+        return manifest
+    kept = manifest[manifest["source"] == source].reset_index(drop=True)
+    if kept.empty:
+        raise SystemExit(f"no photos of source {source!r} in the manifest")
+    return kept
+
+
 def classify_photos(
     classifier: Classifier,
     metadata: dict[str, Any],
@@ -304,15 +314,17 @@ def main() -> None:
     parser.add_argument("--model-file", type=Path, default=MODEL_DIR / "model.onnx")
     parser.add_argument("--metadata", type=Path, default=MODEL_DIR / "metadata.json")
     parser.add_argument("--manifest", type=Path, default=TEST_MANIFEST)
+    parser.add_argument("--source", default=None, help="only photos of this source, e.g. gvlid")
     parser.add_argument("--output-dir", type=Path, default=None)
     args = parser.parse_args()
 
     classifier, metadata, labels = load_production_classifier(args.model_file, args.metadata)
-    manifest = pd.read_csv(args.manifest)
+    manifest = filter_source(pd.read_csv(args.manifest), args.source)
     log.info("evaluating %s on %d photos", args.label, len(manifest))
     results = classify_photos(classifier, metadata, manifest, labels)
     metrics = build_metrics(results, args.label, args.manifest.name)
-    output_dir = args.output_dir or MODEL_DIR / f"outputs_field_{args.label}"
+    suffix = f"_{args.source}" if args.source else ""
+    output_dir = args.output_dir or MODEL_DIR / f"outputs_field_{args.label}{suffix}"
     write_outputs(results, metrics, output_dir)
     log.info("wrote %s\n\n%s", output_dir, render_report(metrics))
 
