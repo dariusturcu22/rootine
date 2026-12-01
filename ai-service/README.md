@@ -4,7 +4,7 @@ Internal service of Rootine. It diagnoses plant diseases from leaf photos and co
 
 Stack: Python 3.11, FastAPI, uvicorn, ONNX Runtime, numpy, Pillow, httpx, pydantic-settings. Dev: pytest, respx, ruff. Training only (separate file): torch, torchvision, pandas, scikit-learn and others.
 
-Without `model.onnx`, or with `AI_MOCK=true`, it runs in mock mode and returns the fixed responses described in [docs/api/ai-service.md](../docs/api/ai-service.md).
+With `AI_MOCK=true` it runs in mock mode and returns the fixed responses described in [docs/api/ai-service.md](../docs/api/ai-service.md). With `AI_MOCK=false` and no `model.onnx`, it refuses to start.
 
 ## Structure
 
@@ -15,10 +15,10 @@ app/
   schemas.py
   api/           predict, risk, threat, crops, health
   inference/     classifier.py, preprocess.py
-  weather/       open_meteo_client, daily_summary, registry, rules/ (hutton, tomcast)
-  threat_level.py
+  weather/       open_meteo_client, daily_summary, registry, rules/ (hutton, tomcast, mills, spotts)
+  threat_level.py  fixed mock answer for /v1/threat; the backend does not call it
 models/plant-v1/ labels.csv, crops.json, metadata.json (model.onnx is not in Git)
-training/        notebooks, split.py, train.py, evaluate.py, export_onnx.py
+training/        notebooks, prepare_plantvillage.py, split.py, train.py, augmentations.py, evaluate.py, export_onnx.py
 scripts/         download_model.py
 tests/
 data/            gitignored

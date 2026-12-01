@@ -1,8 +1,8 @@
 # Frontend
 
-The Rootine web app: a map of Romania where farmers will draw parcels, upload leaf photos, see the risk heatmap and get live alerts.
+The Rootine web app: a map of Romania where farmers draw parcels, upload leaf photos and see the weather risk of each parcel. The risk heatmap and the live alerts page are not connected to the backend yet.
 
-Stack: Vite, React, TypeScript, React Router, TanStack Query, Zustand, Leaflet and react-leaflet (with `leaflet.heat` and Geoman installed for later), Vitest, React Testing Library, MSW, ESLint and Prettier. In Docker it is built and served by nginx (`nginx/default.conf`), which also forwards `/api` to the backend.
+Stack: Vite, React, TypeScript, React Router, TanStack Query, Zustand, Leaflet and react-leaflet (parcels are drawn with `leaflet-draw`; `leaflet.heat` and Geoman are installed but not used yet), Vitest, React Testing Library, MSW, ESLint and Prettier. In Docker it is built and served by nginx (`nginx/default.conf`), which also forwards `/api` to the backend.
 
 ## Structure
 
