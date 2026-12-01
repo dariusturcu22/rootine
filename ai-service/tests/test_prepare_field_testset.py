@@ -35,7 +35,11 @@ def make_images(per_class: dict[int, int], seed: int = 1) -> pd.DataFrame:
                     "class_id": class_id,
                     "crop": "tomato",
                     "disease": "x",
-                    "plantdoc_class": "x",
+                    "source": "plantdoc",
+                    "source_class": "x",
+                    "source_dataset": "t",
+                    "license": "CC BY 4.0",
+                    "source_url": "https://example.org",
                     "original_split": "train",
                     "dhash": int(rng.integers(0, 2**63)) << 1 | int(rng.integers(0, 2)),
                 }
@@ -49,7 +53,8 @@ def test_class_map_matches_labels_and_skips_single_class_crops():
     crops_with_one_class = set(labels.groupby("crop").filter(lambda g: len(g) == 1)["crop"])
     assert not set(class_map["crop"]) & crops_with_one_class
     assert set(class_map["class_id"]) <= set(labels["class_id"])
-    assert class_map["plantdoc_class"].is_unique
+    assert not class_map.duplicated(["source", "source_class"]).any()
+    assert set(class_map["source"]) <= set(prep.SOURCES)
 
 
 def test_class_map_rejects_unknown_class_id(tmp_path):
@@ -62,9 +67,17 @@ def test_class_map_rejects_unknown_class_id(tmp_path):
 def test_class_map_rejects_included_single_class_crop(tmp_path):
     bad = tmp_path / "map.csv"
     bad.write_text(
-        "plantdoc_class,class_id,include,note\nBlueberry leaf,4,yes,\n", encoding="utf-8"
+        "source,source_class,class_id,include,note\nplantdoc,Blueberry leaf,4,yes,\n",
+        encoding="utf-8",
     )
     with pytest.raises(ValueError, match="single-class"):
+        prep.load_class_map(LABELS, bad)
+
+
+def test_class_map_rejects_unknown_source(tmp_path):
+    bad = tmp_path / "map.csv"
+    bad.write_text("source,source_class,class_id,include,note\nnowhere,Apple leaf,3,yes,\n")
+    with pytest.raises(ValueError, match="not defined in SOURCES"):
         prep.load_class_map(LABELS, bad)
 
 
@@ -209,3 +222,79 @@ def test_safe_member_path_skips_folders_and_the_top_folder():
     assert fetch.safe_member_path("PlantDoc-Dataset-master/") is None
     assert fetch.safe_member_path("PlantDoc-Dataset-master/train/") is None
     assert fetch.safe_member_path("PlantDoc-Dataset-master/README.md") == Path("README.md")
+
+
+def test_natural_key_sorts_numbers_like_a_person():
+    names = ["esca10.jpg", "esca2.jpg", "esca1.jpg", "esca100.jpg"]
+    assert sorted(names, key=prep.natural_key) == [
+        "esca1.jpg",
+        "esca2.jpg",
+        "esca10.jpg",
+        "esca100.jpg",
+    ]
+
+
+def test_sample_files_caps_the_count_and_is_repeatable():
+    files = [Path(f"{number}.jpg") for number in range(prep.MAX_IMAGES_PER_CLASS + 50)]
+    first = prep.sample_files(files, seed=1, salt=3)
+    assert len(first) == prep.MAX_IMAGES_PER_CLASS
+    assert first == prep.sample_files(files, seed=1, salt=3)
+    assert first != prep.sample_files(files, seed=2, salt=3)
+    assert prep.sample_files(files[:5], seed=1, salt=3) == files[:5]
+
+
+def test_photos_with_the_same_key_share_a_group_even_when_hashes_differ():
+    hashes = [
+        0x0123456789ABCDEF,
+        flip_bits(0x0123456789ABCDEF, list(range(30))),
+        0xFEDCBA9876543210,
+    ]
+    groups = prep.group_near_duplicates(hashes, 3, keys=["a", "a", None])
+    assert groups[0] == groups[1]
+    assert groups[2] != groups[0]
+
+
+def test_neighbouring_numbered_photos_stay_in_the_same_split():
+    images = make_images({1: 80})
+    images["sequence_key"] = [f"s:c:{number // prep.SEQUENCE_BLOCK}" for number in range(80)]
+    train, test = prep.build_manifests(images)
+    both = pd.concat([train, test])
+    both["block"] = both["path"].str.extract(r"/(\d+)\.jpg")[0].astype(int) // prep.SEQUENCE_BLOCK
+    assert both.groupby("block")["split"].nunique().max() == 1
+
+
+def test_listing_gives_numbered_sources_a_block_key_and_applies_the_cap(tmp_path, monkeypatch):
+    folder = tmp_path / "numbered" / "healthy"
+    folder.mkdir(parents=True)
+    count = prep.MAX_IMAGES_PER_CLASS + 20
+    for number in range(count):
+        (folder / f"leaf{number}.jpg").write_bytes(b"x")
+    source = prep.Source(
+        "N", "CC BY 4.0", "https://example.org", ("numbered",), numbered_files=True
+    )
+    monkeypatch.setattr(prep, "DATASETS", tmp_path)
+    monkeypatch.setattr(prep, "SOURCES", {"numbered": source})
+    class_map = pd.DataFrame(
+        [
+            {
+                "source": "numbered",
+                "source_class": "healthy",
+                "class_id": 22,
+                "crop": "potato",
+                "disease": "healthy",
+            }
+        ]
+    )
+    listed = prep.list_source_images(class_map)
+    assert len(listed) == prep.MAX_IMAGES_PER_CLASS
+    assert listed["sequence_key"].notna().all()
+    first_block = listed[listed["path"].str.endswith("leaf0.jpg")]
+    if not first_block.empty:
+        assert first_block["sequence_key"].iloc[0] == "numbered:healthy:0"
+    assert (listed["license"] == "CC BY 4.0").all()
+
+
+def test_missing_keys_do_not_group_photos():
+    hashes = [0x0123456789ABCDEF, 0xFEDCBA9876543210, 0x1111111111111111]
+    groups = prep.group_near_duplicates(hashes, 3, keys=[None, float("nan"), np.nan])
+    assert len(set(groups)) == 3
