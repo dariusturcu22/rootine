@@ -8,8 +8,14 @@ your crop". This script fits them on field_train, never on field_test:
   crop_match_threshold  the share of probability the right crop needs to be called a match
   confidence_threshold  below this the answer is "unsure"
 
-One cross-validation fold (--holdout-fold) is kept out of the fit and used to report the result,
-so the numbers in the report are not measured on the photos they were fitted on.
+The fit uses --fit-folds and the report uses --report-folds, two different groups of
+cross-validation folds, so the report is not measured on the photos the numbers were fitted on.
+A model that was fine-tuned on field photos must be calibrated on photos it did not train on:
+after finetune.py --val-fold 0, use --fit-folds 0.
+
+It also writes metadata_calibrated.json. Evaluate it on field_test with
+    python training/eval_field.py --label <name> --metadata <that file> --model-file ...
+to see the calibration error and the crop check on photos that were never used.
 
 Run from the ai-service folder:
     python training/calibrate_field.py --label v0.3.0 --model-file path/to/model.onnx
@@ -29,7 +35,11 @@ from scipy.optimize import minimize_scalar
 AI_SERVICE_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(AI_SERVICE_DIR))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from eval_field import diagnosable_crops, wrong_crop_for  # noqa: E402
+from eval_field import (  # noqa: E402
+    diagnosable_crops,
+    expected_calibration_error,
+    wrong_crop_for,
+)
 
 from app.api.predict import build_tensor  # noqa: E402
 from app.inference.classifier import (  # noqa: E402
@@ -42,7 +52,6 @@ DATASETS = AI_SERVICE_DIR / "training" / "datasets"
 MODEL_DIR = AI_SERVICE_DIR / "models" / "plant-v1"
 FIELD_TRAIN_MANIFEST = DATASETS / "field_train_manifest.csv"
 LOG_TEMPERATURE_RANGE = (-2.0, 3.0)
-BIN_COUNT = 15
 THRESHOLD_GRID = np.round(np.arange(0.05, 1.0, 0.01), 2)
 MIN_COVERAGE = 0.2
 MASKED_OUT = -1e9
@@ -86,19 +95,6 @@ def fit_temperature(logits: np.ndarray, allowed: np.ndarray, truth: np.ndarray) 
         method="bounded",
     )
     return float(np.exp(result.x))
-
-
-def expected_calibration_error(confidence: np.ndarray, correct: np.ndarray) -> float:
-    """Weighted gap between how sure the model says it is and how often it is right."""
-    edges = np.linspace(0.0, 1.0, BIN_COUNT + 1)
-    bins = np.clip(np.digitize(confidence, edges[1:-1]), 0, BIN_COUNT - 1)
-    error = 0.0
-    for bin_index in range(BIN_COUNT):
-        in_bin = bins == bin_index
-        if in_bin.any():
-            gap = abs(confidence[in_bin].mean() - correct[in_bin].mean())
-            error += in_bin.mean() * gap
-    return float(error)
 
 
 def crop_masses(logits: np.ndarray, allowed: np.ndarray, temperature: float) -> np.ndarray:
@@ -192,13 +188,19 @@ def calibrate(
     manifest: pd.DataFrame,
     class_crops: list[str],
     crops: list[str],
-    holdout_fold: int,
+    fit_folds: list[int],
+    report_folds: list[int],
     target_accuracy: float,
 ) -> dict[str, Any]:
-    """Fit on all folds except holdout_fold, report on holdout_fold."""
-    fit = (manifest["fold"] != holdout_fold).to_numpy()
-    fit_manifest, held_manifest = manifest[fit], manifest[~fit]
-    fit_logits, held_logits = logits[fit], logits[~fit]
+    """Fit on the photos of fit_folds, report on the photos of report_folds.
+
+    Fit on folds the model did not train on. For a model fine-tuned with --val-fold 0,
+    that is fold 0 only. For a model that never saw field photos, any folds will do.
+    """
+    fit = manifest["fold"].isin(fit_folds).to_numpy()
+    held = manifest["fold"].isin(report_folds).to_numpy()
+    fit_manifest, held_manifest = manifest[fit], manifest[held]
+    fit_logits, held_logits = logits[fit], logits[held]
     allowed = crop_mask(fit_manifest["crop"].tolist(), class_crops)
     temperature = fit_temperature(fit_logits, allowed, fit_manifest["class_id"].to_numpy())
     wrong = [wrong_crop_for(crop, crops) for crop in fit_manifest["crop"]]
@@ -224,13 +226,30 @@ def calibrate(
     }
 
 
+def calibrated_metadata(metadata: dict[str, Any], result: dict[str, Any]) -> dict[str, Any]:
+    """A copy of metadata.json with the fitted numbers, ready for eval_field.py --metadata."""
+    updated = {
+        **metadata,
+        "temperature": result["temperature"],
+        "crop_match_threshold": result["crop_match_threshold"],
+    }
+    if result["confidence_threshold"] is not None:
+        updated["confidence_threshold"] = result["confidence_threshold"]
+    return updated
+
+
+def parse_folds(text: str) -> list[int]:
+    return [int(part) for part in text.split(",")]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--label", required=True)
     parser.add_argument("--model-file", type=Path, default=MODEL_DIR / "model.onnx")
     parser.add_argument("--metadata", type=Path, default=MODEL_DIR / "metadata.json")
     parser.add_argument("--manifest", type=Path, default=FIELD_TRAIN_MANIFEST)
-    parser.add_argument("--holdout-fold", type=int, default=0)
+    parser.add_argument("--fit-folds", type=parse_folds, default=[1, 2, 3, 4])
+    parser.add_argument("--report-folds", type=parse_folds, default=[0])
     parser.add_argument("--target-accuracy", type=float, default=0.8)
     parser.add_argument("--output-dir", type=Path, default=None)
     args = parser.parse_args()
@@ -238,19 +257,24 @@ def main() -> None:
     labels = sorted(load_labels(MODEL_DIR / "labels.csv"), key=lambda label: label.class_id)
     class_crops = [label.crop for label in labels]
     manifest = pd.read_csv(args.manifest)
-    logits = photo_logits(manifest, args.model_file, load_metadata(args.metadata))
+    metadata = load_metadata(args.metadata)
+    logits = photo_logits(manifest, args.model_file, metadata)
     result = calibrate(
         logits,
         manifest,
         class_crops,
         diagnosable_crops(labels),
-        args.holdout_fold,
+        args.fit_folds,
+        args.report_folds,
         args.target_accuracy,
     )
     result["model"] = args.label
     output_dir = args.output_dir or MODEL_DIR / f"outputs_calibration_{args.label}"
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / "calibration.json").write_text(json.dumps(result, indent=2) + "\n", "utf-8")
+    (output_dir / "metadata_calibrated.json").write_text(
+        json.dumps(calibrated_metadata(metadata, result), indent=2) + "\n", "utf-8"
+    )
     log.info("%s", json.dumps(result, indent=2))
 
 

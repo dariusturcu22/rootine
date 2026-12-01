@@ -15,6 +15,7 @@ With no crop given, the right crop was found in 19.6 %.
 
 - Right crop passed, `crop_check` said mismatch: 81.2 % (false alarms).
 - Wrong crop passed, `crop_check` said mismatch: 91.5 % (detected).
+- Calibration error (crop given): 48.5 %. Lower is better; 0 means the stated confidence matches how often the model is right.
 - Status `confident` for 86.5 % of the photos. Accuracy when confident: 36.6 %.
 
 ## Per crop

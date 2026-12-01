@@ -124,10 +124,12 @@ def test_confidence_report_handles_photos_that_are_all_confident():
             "true_label": ["a", "b"],
             "given_label": ["a", "a"],
             "given_status": ["confident", "confident"],
+            "given_probability": [0.9, 0.9],
         }
     )
     report = ev.confidence_report(results)
     assert report["confident_share"] == 1.0
+    assert report["calibration_error"] == pytest.approx(0.4)
     assert report["accuracy_when_confident"] == 0.5
     assert report["accuracy_when_unsure"] is None
 
@@ -141,3 +143,11 @@ def test_weakest_classes_are_sorted_by_f1():
     )
     table = ev.per_class_f1(results, "given_label")
     assert table["class"].tolist()[0] == "b"
+
+
+def test_calibration_error_is_zero_when_confidence_matches_accuracy():
+    confidence = pd.Series([0.7] * 1000).to_numpy()
+    correct = pd.Series([1.0] * 700 + [0.0] * 300).to_numpy()
+    assert ev.expected_calibration_error(confidence, correct) == pytest.approx(0.0, abs=1e-9)
+    overconfident = pd.Series([0.95] * 1000).to_numpy()
+    assert ev.expected_calibration_error(overconfident, correct) == pytest.approx(0.25)

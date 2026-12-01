@@ -18,6 +18,7 @@
     "wrong_crop_detection_rate": 0.9153
   },
   "confidence": {
+    "calibration_error": 0.4848,
     "confident_share": 0.8649,
     "accuracy_when_confident": 0.366,
     "accuracy_when_unsure": 0.3284
