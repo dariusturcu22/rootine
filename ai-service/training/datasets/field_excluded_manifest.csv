@@ -1,0 +1,17 @@
+path,plantdoc_class,reason
+plantdoc_raw/test/Corn Gray leaf spot/IMG_42231.jpg,Corn Gray leaf spot,duplicate_sha256
+plantdoc_raw/test/Corn leaf blight/2015070295153021.jpg,Corn leaf blight,duplicate_sha256
+plantdoc_raw/test/Corn leaf blight/corn-gray-leaf-spot-f4.jpg,Corn leaf blight,duplicate_sha256
+plantdoc_raw/test/Potato leaf early blight/backus-056-potato-blight.jpg,Potato leaf early blight,duplicate_sha256
+plantdoc_raw/test/Potato leaf late blight/1421_0.jpeg_itok=FMtmgePj.jpg,Potato leaf late blight,duplicate_sha256
+plantdoc_raw/test/Potato leaf late blight/5816740026_d42ef24413_Phytophthora-Infestans.jpg,Potato leaf late blight,duplicate_sha256
+plantdoc_raw/test/Potato leaf late blight/irish-blight-symptoms-on-potato-leaves-atmf8b.jpg,Potato leaf late blight,duplicate_sha256
+plantdoc_raw/test/Tomato Septoria leaf spot/early-blight-septoria-ls-fig-3.jpg,Tomato Septoria leaf spot,duplicate_sha256
+plantdoc_raw/test/Tomato leaf bacterial spot/tomato_V8.jpg,Tomato leaf bacterial spot,duplicate_sha256
+plantdoc_raw/test/Tomato leaf yellow virus/tylcv-seminar-1-638.jpg,Tomato leaf yellow virus,duplicate_sha256
+plantdoc_raw/train/Bell_pepper leaf spot/figure1.jpg,Bell_pepper leaf spot,plantvillage_overlap
+plantdoc_raw/train/Corn leaf blight/corn-short-backlit-Xanth-lesions-halos-f2-.jpg,Corn leaf blight,plantvillage_overlap
+plantdoc_raw/train/Corn rust leaf/disease.JPG.jpg,Corn rust leaf,plantvillage_overlap
+plantdoc_raw/train/Peach leaf/stock-photo-peach-with-leaf-699537772.jpg,Peach leaf,plantvillage_overlap
+plantdoc_raw/train/Potato leaf late blight/24064_1.jpg,Potato leaf late blight,duplicate_sha256
+plantdoc_raw/train/Tomato mold leaf/119B_Tom_Mold.jpg,Tomato mold leaf,plantvillage_overlap
