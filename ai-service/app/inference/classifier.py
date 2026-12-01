@@ -109,10 +109,8 @@ class Classifier:
     ) -> None:
         self._session = session
         self._input_name = session.get_inputs()[0].name
-        self._classes = sorted(
-            (label for label in labels if label.demo1_id is not None),
-            key=lambda label: label.demo1_id,
-        )
+        self._classes = sorted(labels, key=lambda label: label.class_id)
+        self._check_class_ids()
         self._input_size = metadata["input_size"]
         self._temperature = metadata["temperature"]
         self._confidence_threshold = metadata.get(
@@ -160,11 +158,19 @@ class Classifier:
         outputs = self._session.run(None, {self._input_name: tensor})
         return np.asarray(outputs[0][0], dtype=np.float64)
 
+    def _check_class_ids(self) -> None:
+        class_ids = [label.class_id for label in self._classes]
+        if class_ids != list(range(len(class_ids))):
+            raise RuntimeError(
+                "labels.csv class_id values must be 0 to N-1 with no gaps or duplicates, "
+                "because class_id is the index of the model output."
+            )
+
     def _check_output_size(self) -> None:
         probe = np.zeros((1, 3, self._input_size, self._input_size), dtype=np.float32)
         output_size = self._run_model(probe).shape[-1]
         if output_size != len(self._classes):
             raise RuntimeError(
                 f"The model returns {output_size} classes, but labels.csv has "
-                f"{len(self._classes)} classes with a demo1_id. Refusing to serve a wrong model."
+                f"{len(self._classes)} classes. Refusing to serve a wrong model."
             )

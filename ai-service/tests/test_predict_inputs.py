@@ -2,14 +2,24 @@ import io
 import struct
 import zlib
 
+import numpy as np
+import pytest
 from PIL import Image
 
 from app.config import Settings
-from app.inference.classifier import load_metadata
+from app.inference.classifier import load_labels, load_metadata
 from app.inference.preprocess import preprocess_image
 from tests.conftest import MODEL_DIR
+from tests.fakes import APPLE_SCAB, CORN_COMMON_RUST, GRAPE_BLACK_ROT, logits_favouring
 
 METADATA = load_metadata(MODEL_DIR / "metadata.json")
+LABELS = load_labels(MODEL_DIR / "labels.csv")
+LABEL_BY_CLASS_ID = {label.class_id: label.label for label in LABELS}
+SINGLE_CLASS_CROPS = sorted(
+    crop
+    for crop in {label.crop for label in LABELS}
+    if sum(label.crop == crop for label in LABELS) == 1
+)
 PNG_IHDR_TYPE_OFFSET = 12
 PNG_IHDR_SIZE_OFFSET = 16
 PNG_IHDR_END_OFFSET = 29
@@ -68,11 +78,37 @@ def test_real_mode_returns_masked_prediction(classifier_client, png_bytes):
     assert body["top_predictions"][0]["label"] == "tomato_early_blight"
 
 
-def test_real_mode_refuses_disabled_crop_before_inference(classifier_client, png_bytes):
-    body = post_image(classifier_client, png_bytes, "blueberry").json()
+@pytest.mark.parametrize(
+    ("crop", "class_index"),
+    [("apple", APPLE_SCAB), ("corn", CORN_COMMON_RUST), ("grape", GRAPE_BLACK_ROT)],
+)
+def test_real_mode_serves_new_crops(classifier_client, fake_session, png_bytes, crop, class_index):
+    fake_session.logits = np.asarray([logits_favouring(class_index)], dtype=np.float32)
+
+    body = post_image(classifier_client, png_bytes, crop).json()
+
+    assert body["status"] == "confident"
+    assert body["crop"] == crop
+    assert body["crop_check"] == "ok"
+    assert body["support_level"] == "lab_only"
+    assert body["top_predictions"][0]["label"] == LABEL_BY_CLASS_ID[class_index]
+
+
+def test_single_class_crops_are_the_five_plantvillage_ones():
+    assert SINGLE_CLASS_CROPS == ["blueberry", "orange", "raspberry", "soybean", "squash"]
+
+
+@pytest.mark.parametrize("crop", SINGLE_CLASS_CROPS)
+def test_real_mode_refuses_single_class_crop_before_inference(
+    classifier_client, fake_session, png_bytes, crop
+):
+    runs_before_request = fake_session.run_count
+
+    body = post_image(classifier_client, png_bytes, crop).json()
 
     assert body["status"] == "crop_not_supported"
     assert body["top_predictions"] == []
+    assert fake_session.run_count == runs_before_request
 
 
 def test_decompression_bomb_is_invalid_image(classifier_client):
