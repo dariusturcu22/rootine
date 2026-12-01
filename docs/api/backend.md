@@ -8,7 +8,7 @@ In the browser all paths are under `/api` (nginx removes the prefix before the b
 
 ## Implementation status
 
-Every endpoint below is published in the backend so the OpenAPI document at `http://localhost:8080/v3/api-docs` lists it and the frontend can run `npm run gen:api`. The demo path supports crop listing, parcel creation/listing/replacement, and diagnosis upload. Other endpoints that are not implemented yet return `501 Not Implemented` with a Problem Details body.
+Every endpoint below is published in the backend so the OpenAPI document at `http://localhost:8080/v3/api-docs` lists it and the frontend can run `npm run gen:api`. All endpoints are implemented except `GET /parcels/{id}`, which still returns `501 Not Implemented` with a Problem Details body.
 
 
 ## Decisions
@@ -139,7 +139,7 @@ The frontend never hardcodes the crop list. The backend returns the list from th
 
 ### GET /crops
 
-Response 200: the enabled crops. In Demo 1: tomato and potato.
+Response 200: the enabled crops, as the AI service lists them (apple, cherry, corn, grape, peach, pepper, potato, strawberry and tomato). `diagnosisSupported` comes from the crop configuration. While the AI service serves only the 13 tomato and potato classes, a photo diagnosis for the other crops returns the status `crop_not_supported`.
 
 | Field | Meaning |
 |---|---|
