@@ -12,7 +12,7 @@ Plant diseases are easy to miss at the start and expensive to fix late. Farmers 
 - Upload a leaf photo and get a diagnosis (top 3 predictions).
 - Weather-based disease risk map (heatmap) for all parcels.
 - Alerts by email and live in the app when the risk is high.
-- All crops in the long run. Demo 1 covers only tomato and potato.
+- All crops in the long run. The model is trained on all 38 PlantVillage classes (9 crops with more than one class). See [Status and dates](#status-and-dates) for what `main` serves today.
 
 ## Architecture
 
@@ -23,6 +23,9 @@ flowchart LR
     Backend --> DB[("PostgreSQL + PostGIS")]
     Backend -->|"/v1/predict, /v1/risk"| AI["ai-service: FastAPI + ONNX Runtime"]
     Backend -->|"high risk"| MQ[["RabbitMQ"]]
+    MQ -->|consumer| Backend
+    Backend -->|"alert email"| Mail["Mail server (Mailpit in development)"]
+    Backend -.->|"SSE alerts"| Browser
     AI -->|weather| Meteo[Open-Meteo]
 ```
 
@@ -58,7 +61,14 @@ Proiect Colectiv, Babeș-Bolyai University (UBB), Faculty of Mathematics and Com
 
 ## Status and dates
 
-The project is at the start: the repository, CI and a working skeleton of the three parts exist. No features yet.
+State of `main` on 1 December 2026:
+
+- **Backend:** register, login and `GET /me`; parcels (list, create, replace, delete); photo diagnosis upload; crop list; live risk for one parcel; a daily job (06:00 UTC by default) that stores the latest risk of every parcel; `GET /risk/heatmap`; high-risk alerts through RabbitMQ, email and an SSE stream (`GET /alerts/stream`). `GET /parcels/{id}` still returns 501.
+- **AI service:** photo diagnosis and weather risk. The classifier on `main` serves the 13 tomato and potato classes. Weather rules exist for tomato and potato (Hutton, TOMCAST), apple (Mills) and grape (Spotts). Other crops get `not_modelled`.
+- **Frontend:** login, parcels on the map, leaf diagnosis, and a risk view per parcel. The heatmap on the map and the live alerts page are not connected to the backend yet.
+- **Not on `main` yet:** serving all 38 classes (open pull request #129), more weather rules (#128), the new login and registration page (#118), the crop list for all crops in the diagnosis form (#127).
+
+Demo 1 was planned for 13 November 2026. Demo 2 is on Saturday 12 December 2026.
 
 | Date | Milestone |
 |---|---|

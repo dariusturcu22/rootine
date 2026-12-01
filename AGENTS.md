@@ -4,7 +4,7 @@ Instructions for AI coding agents and humans working in this repository.
 
 ## Project
 
-Rootine is a web app for farmers. They draw their parcels on a map, upload leaf photos and get a disease diagnosis from an ML model. They also see a weather-based disease risk map and get alerts (email and live in the app) when the risk is high. It supports all crops in the long run; Demo 1 covers only tomato and potato.
+Rootine is a web app for farmers. They draw their parcels on a map, upload leaf photos and get a disease diagnosis from an ML model. They also see a weather-based disease risk map and get alerts (email and live in the app) when the risk is high. It supports all crops in the long run. The model is trained on all 38 PlantVillage classes (9 crops with more than one class), but the AI service on `main` still serves only the 13 tomato and potato classes until the open pull request #129 is merged.
 
 Team "Work in Progress (WIP)", course Proiect Colectiv, UBB FMI, 2026-27.
 
