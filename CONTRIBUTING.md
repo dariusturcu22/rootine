@@ -82,7 +82,8 @@ Open a PR to `main` and fill in the template. Requirements:
 
 ## 6. Review
 
-- At least **1 approval** is required, from a code owner of the folders you changed (see `.github/CODEOWNERS`).
+- At least **1 approval** is required. Anyone on the team except the author can give it. Nobody is requested automatically and you do not need to assign reviewers; if your PR waits more than a day, ask in the team chat.
+- If your PR changes an API, tell the representative of the other side in the PR so they can have a look. Their approval is not required.
 - Answer every comment. When you push new commits, old approvals are dismissed and the reviewer looks again.
 - Reviewers: check that the tests fit the change, the API docs match the code, and nothing forbidden is in the diff.
 
