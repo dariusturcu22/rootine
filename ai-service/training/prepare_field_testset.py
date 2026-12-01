@@ -9,7 +9,8 @@ What it does, in order:
   1. Maps every source folder to a class_id of labels.csv (training/field_class_map.csv).
      Crops with a single class are left out, because the service does not diagnose them.
      At most MAX_IMAGES_PER_CLASS photos per source and class are used (seeded sample).
-  2. Removes unreadable files and exact duplicates (same SHA-256).
+  2. Removes unreadable files, photos that are not real field photos (stock photos on a white
+     background, grayscale drawings, tiny images) and exact duplicates (same SHA-256).
   3. Removes photos that are near-copies of a PlantVillage photo (dhash), so the field test
      cannot be solved by memorising studio photos.
   4. Puts near-identical field photos into one group and splits whole groups, class by class, so
@@ -35,6 +36,7 @@ import re
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -103,6 +105,12 @@ MIN_CLASSES_FOR_DIAGNOSIS = 2
 HISTOGRAM_MARGIN = 6
 THIN_TEST_IMAGES = 10
 PROGRESS_STEP = 5000
+QUALITY_THUMBNAIL_PIXELS = 160
+FEATURE_COLUMNS = ["sha256", "dhash", "white_share", "saturation", "shortest_side"]
+WHITE_LEVEL = 235
+MAX_WHITE_SHARE = 0.4
+MIN_SATURATION = 0.10
+MIN_SIDE_PIXELS = 150
 
 TRAIN = "field_train"
 TEST = "field_test"
@@ -206,31 +214,68 @@ def dhash_value(image: Image.Image) -> int:
     return int(str(imagehash.dhash(image.convert("L"))), 16)
 
 
-def read_field_features(path: Path) -> tuple[str, int] | None:
-    """Return (sha256, dhash) of an image file, or None if the file cannot be read."""
+def image_quality(image: Image.Image) -> tuple[float, float]:
+    """(share of near-white pixels, mean colour saturation) of a small copy of the photo."""
+    small = image.convert("RGB")
+    small.thumbnail((QUALITY_THUMBNAIL_PIXELS, QUALITY_THUMBNAIL_PIXELS))
+    pixels = np.asarray(small, dtype=np.float32)
+    white_share = float((pixels > WHITE_LEVEL).all(axis=2).mean())
+    highest, lowest = pixels.max(axis=2), pixels.min(axis=2)
+    saturation = float(((highest - lowest) / np.maximum(highest, 1.0)).mean())
+    return white_share, saturation
+
+
+def read_field_features(path: Path) -> dict[str, Any] | None:
+    """sha256, dhash and quality numbers of an image file, or None if it cannot be read."""
     try:
         with Image.open(path) as image:
-            return file_sha256(path), dhash_value(image)
+            white_share, saturation = image_quality(image)
+            return {
+                "sha256": file_sha256(path),
+                "dhash": dhash_value(image),
+                "white_share": white_share,
+                "saturation": saturation,
+                "shortest_side": min(image.size),
+            }
     except (OSError, Image.DecompressionBombError):
         return None
 
 
+def quality_reason(features: pd.DataFrame) -> pd.Series:
+    """Why a photo is not a real field photo: stock photo on white, drawing, or tiny.
+
+    The rules look only at pixels, never at what a model predicts, so the exam is not
+    tuned to the model. PlantDoc has stock photos of apples and peaches, isolated clip-art
+    leaves and slides, mostly in its "healthy leaf" folders.
+    """
+    reason = pd.Series("", index=features.index)
+    reason[features["shortest_side"] < MIN_SIDE_PIXELS] = "too_small"
+    reason[features["saturation"] < MIN_SATURATION] = "grayscale"
+    reason[features["white_share"] > MAX_WHITE_SHARE] = "white_background"
+    return reason
+
+
 def add_features(images: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Add sha256 and dhash. Return (kept images, excluded images with a reason)."""
+    """Add features, then drop unreadable, low-quality and duplicate photos with a reason."""
     features = [read_field_features(DATASETS / path) for path in images["path"]]
     unreadable = pd.Series([feature is None for feature in features], index=images.index)
-    kept = images[~unreadable].copy()
-    readable = [feature for feature in features if feature is not None]
-    kept["sha256"] = [sha for sha, _ in readable]
-    kept["dhash"] = np.array([value for _, value in readable], dtype=np.uint64)
-    duplicate = kept["sha256"].duplicated(keep="first")
+    readable = pd.DataFrame(
+        [feature for feature in features if feature is not None], columns=FEATURE_COLUMNS
+    )
+    kept = pd.concat([images[~unreadable].reset_index(drop=True), readable], axis=1)
+    kept["dhash"] = kept["dhash"].astype(np.uint64)
+    reason = quality_reason(kept)
+    poor = reason != ""
+    duplicate = kept["sha256"].duplicated(keep="first") & ~poor
     excluded = pd.concat(
         [
             images[unreadable].assign(reason="unreadable"),
+            kept[poor].assign(reason=reason[poor]),
             kept[duplicate].assign(reason="duplicate_sha256"),
         ]
     )
-    return kept[~duplicate].reset_index(drop=True), excluded
+    good = kept[~poor & ~duplicate].drop(columns=["white_share", "saturation", "shortest_side"])
+    return good.reset_index(drop=True), excluded
 
 
 def band_key(value: int, band: int, band_count: int) -> int:

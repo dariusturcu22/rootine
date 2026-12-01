@@ -4,6 +4,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
+from PIL import Image
 
 TRAINING_DIR = Path(__file__).resolve().parents[1] / "training"
 spec = importlib.util.spec_from_file_location(
@@ -298,3 +299,46 @@ def test_missing_keys_do_not_group_photos():
     hashes = [0x0123456789ABCDEF, 0xFEDCBA9876543210, 0x1111111111111111]
     groups = prep.group_near_duplicates(hashes, 3, keys=[None, float("nan"), np.nan])
     assert len(set(groups)) == 3
+
+
+def write_image(path: Path, size: tuple[int, int], color: tuple[int, int, int]) -> None:
+    Image.new("RGB", size, color).save(path)
+
+
+def test_quality_filter_drops_stock_photos_drawings_and_tiny_images(tmp_path, monkeypatch):
+    names = {
+        "leaf.png": ((300, 300), (40, 120, 40)),
+        "stock.png": ((300, 300), (255, 255, 255)),
+        "drawing.png": ((300, 300), (128, 128, 128)),
+        "tiny.png": ((100, 100), (40, 120, 40)),
+    }
+    for name, (size, color) in names.items():
+        write_image(tmp_path / name, size, color)
+    monkeypatch.setattr(prep, "DATASETS", tmp_path)
+    monkeypatch.setattr(prep, "dhash_value", lambda image: 0)
+    images = pd.DataFrame({"path": list(names), "class_id": 1, "crop": "x", "source": "s"})
+    kept, excluded = prep.add_features(images)
+    assert kept["path"].tolist() == ["leaf.png"]
+    reasons = dict(zip(excluded["path"], excluded["reason"], strict=True))
+    assert reasons == {
+        "stock.png": "white_background",
+        "drawing.png": "grayscale",
+        "tiny.png": "too_small",
+    }
+
+
+def test_quality_filter_keeps_a_photo_with_a_little_white():
+    features = pd.DataFrame(
+        {"white_share": [0.1, 0.39, 0.41], "saturation": [0.5] * 3, "shortest_side": [500] * 3}
+    )
+    assert prep.quality_reason(features).tolist() == ["", "", "white_background"]
+
+
+def test_unreadable_files_are_reported(tmp_path, monkeypatch):
+    (tmp_path / "broken.jpg").write_bytes(b"not an image")
+    monkeypatch.setattr(prep, "DATASETS", tmp_path)
+    monkeypatch.setattr(prep, "dhash_value", lambda image: 0)
+    images = pd.DataFrame({"path": ["broken.jpg"], "class_id": 1, "crop": "x", "source": "s"})
+    kept, excluded = prep.add_features(images)
+    assert kept.empty
+    assert excluded["reason"].tolist() == ["unreadable"]
