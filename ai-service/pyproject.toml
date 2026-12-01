@@ -28,6 +28,7 @@ select = ["E", "F", "I", "UP", "B", "N", "ANN", "T20", "ERA001", "C901", "PLR200
 "training/check_split_leakage.py" = ["ANN", "T20"]
 "training/fetch_images.py" = ["ANN"]
 "training/notebooks/baseline_mobilenetv3.ipynb" = ["ANN", "N", "PLR2004", "T20"]
+"training/notebooks/colab_finetune.ipynb" = ["T20"]
 "training/prepare_plantvillage.py" = ["ANN", "C901", "PLR2004"]
 "training/train.py" = ["ANN", "C901", "PLR2004", "T20"]
 
