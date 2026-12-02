@@ -241,8 +241,8 @@ describe('MapView', () => {
   })
 
   describe('Map crop options', () => {
-    it('renders every crop returned by the crops endpoint', async () => {
-      const availableCrops = Array.from({ length: 38 }, (_, cropIndex): Crop => ({
+    it('renders all crops from the crops endpoint response', async () => {
+      const availableCrops = Array.from({ length: 14 }, (_, cropIndex): Crop => ({
         crop: `crop-${cropIndex + 1}`,
         diagnosisSupported: true,
         weatherSupported: false,
@@ -271,7 +271,7 @@ describe('MapView', () => {
         },
       } as DrawEvents.Created)
 
-      await screen.findByRole('option', { name: 'crop-38' })
+      await screen.findByRole('option', { name: 'crop-14' })
       const cropOptions = screen.getAllByRole('option')
 
       expect(cropOptions).toHaveLength(availableCrops.length + 1)

@@ -47,6 +47,7 @@ export function ImageUpload({ parcelId, parcelName, onResultChange }: ImageUploa
   const [error, setError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const diagnosisMutation = useCreateDiagnosis()
+  const hasCropMismatch = diagnosis?.cropCheck === 'mismatch'
 
   function showDiagnosis(result: Diagnosis) {
     const update = () =>
@@ -148,6 +149,15 @@ export function ImageUpload({ parcelId, parcelName, onResultChange }: ImageUploa
             </div>
           </div>
 
+          <aside className="photo-tips" aria-labelledby="photo-tips-title">
+            <h3 id="photo-tips-title">Photo tips</h3>
+            <ul>
+              <li>Photograph one leaf at a time.</li>
+              <li>Use good, even light.</li>
+              <li>Move close enough to show the leaf clearly.</li>
+            </ul>
+          </aside>
+
           <form className="upload-form" onSubmit={handleSubmit}>
             <label className="upload-dropzone" htmlFor="leaf-image">
               <span className="upload-icon" aria-hidden="true">
@@ -191,11 +201,7 @@ export function ImageUpload({ parcelId, parcelName, onResultChange }: ImageUploa
       )}
 
       {diagnosis && (
-        <section
-          className="diagnosis-result"
-          aria-labelledby="diagnosis-result-title"
-          aria-live="polite"
-        >
+        <section className="diagnosis-result" aria-label="Diagnosis result" aria-live="polite">
           <div className="diagnosis-result-top">
             {previewUrl && (
               <div className="diagnosis-result-image">
@@ -208,58 +214,62 @@ export function ImageUpload({ parcelId, parcelName, onResultChange }: ImageUploa
                 Analyzed leaf from <strong>{parcelName}</strong>
               </p>
               <span className="result-crop">{diagnosis.crop ?? 'Crop not identified'}</span>
-              <span className={`result-status result-status-${diagnosis.status}`}>
-                {diagnosisStatusDetails[diagnosis.status].label}
+              <span
+                className={`result-status result-status-${hasCropMismatch ? 'mismatch' : diagnosis.status}`}
+              >
+                {hasCropMismatch ? 'Crop mismatch' : diagnosisStatusDetails[diagnosis.status].label}
               </span>
-              {diagnosisStatusDetails[diagnosis.status].message && (
+              {hasCropMismatch ? (
+                <p className="diagnosis-guidance diagnosis-guidance-mismatch" role="alert">
+                  This photo does not look like the crop selected for this parcel. Check the
+                  selected crop or upload a clear photo of that crop. Disease predictions are hidden
+                  because a crop mismatch can make them unreliable.
+                </p>
+              ) : diagnosisStatusDetails[diagnosis.status].message ? (
                 <p className={`diagnosis-guidance diagnosis-guidance-${diagnosis.status}`}>
                   {diagnosisStatusDetails[diagnosis.status].message}
                 </p>
-              )}
-              {diagnosis.cropCheck === 'mismatch' && (
-                <p className="result-note">
-                  This photo does not appear to match the crop selected for this parcel. Check the
-                  parcel selection or upload a leaf photo of the selected crop.
-                </p>
-              )}
+              ) : null}
             </div>
           </div>
 
-          <div className="prediction-list">
-            <h3 id="diagnosis-result-title">Most likely diseases</h3>
-            {diagnosis.topPredictions.length > 0 ? (
-              diagnosis.topPredictions.map((prediction, index) => {
-                const confidence = Math.round(prediction.probability * 100)
-                const barWidth = Math.min(100, Math.max(0, prediction.probability * 100))
+          {!hasCropMismatch && (
+            <div className="prediction-list">
+              <h3 id="diagnosis-result-title">Most likely diseases</h3>
+              {diagnosis.topPredictions.length > 0 ? (
+                diagnosis.topPredictions.map((prediction, index) => {
+                  const confidence = Math.round(prediction.probability * 100)
+                  const barWidth = Math.min(100, Math.max(0, prediction.probability * 100))
 
-                return (
-                  <div
-                    className={`prediction-row${index === 0 ? ' prediction-row-top' : ''}`}
-                    key={prediction.label}
-                  >
-                    <span className="prediction-name">
-                      {prediction.disease.replaceAll('_', ' ')}
-                    </span>
-                    <span
-                      className="prediction-bar"
-                      role="progressbar"
-                      aria-label={`${prediction.disease.replaceAll('_', ' ')} confidence`}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-valuenow={confidence}
+                  return (
+                    <div
+                      className={`prediction-row${index === 0 ? ' prediction-row-top' : ''}`}
+                      key={prediction.label}
                     >
-                      <span style={{ width: `${barWidth}%` }} />
-                    </span>
-                    <span className="prediction-percent">{confidence}%</span>
-                  </div>
-                )
-              })
-            ) : (
-              <p className="prediction-empty">
-                {diagnosisStatusDetails[diagnosis.status].emptyMessage}
-              </p>
-            )}
-          </div>
+                      <span className="prediction-name">
+                        {prediction.disease.replaceAll('_', ' ')}
+                      </span>
+                      <span
+                        className="prediction-bar"
+                        role="progressbar"
+                        aria-label={`${prediction.disease.replaceAll('_', ' ')} confidence`}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={confidence}
+                      >
+                        <span style={{ width: `${barWidth}%` }} />
+                      </span>
+                      <span className="prediction-percent">{confidence}%</span>
+                    </div>
+                  )
+                })
+              ) : (
+                <p className="prediction-empty">
+                  {diagnosisStatusDetails[diagnosis.status].emptyMessage}
+                </p>
+              )}
+            </div>
+          )}
           <button className="new-review-button" type="button" onClick={handleNewReview}>
             New review
           </button>

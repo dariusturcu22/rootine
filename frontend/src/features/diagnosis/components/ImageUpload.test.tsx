@@ -49,6 +49,15 @@ describe('ImageUpload validation', () => {
     expect(screen.getByRole('button', { name: 'Submit for diagnosis' })).toBeDisabled()
   })
 
+  it('shows photo tips before an image is selected', () => {
+    renderImageUpload()
+
+    expect(screen.getByRole('heading', { name: 'Photo tips' })).toBeInTheDocument()
+    expect(screen.getByText('Photograph one leaf at a time.')).toBeInTheDocument()
+    expect(screen.getByText('Use good, even light.')).toBeInTheDocument()
+    expect(screen.getByText('Move close enough to show the leaf clearly.')).toBeInTheDocument()
+  })
+
   it('rejects unsupported image formats', async () => {
     const user = userEvent.setup({ applyAccept: false })
     const file = new File(['not an image'], 'leaf.gif', { type: 'image/gif' })
@@ -213,7 +222,13 @@ describe('diagnosis feedback', () => {
       status: 'confident',
       crop: 'tomato',
       cropCheck: 'mismatch',
-      topPredictions: [],
+      topPredictions: [
+        {
+          label: 'tomato_early_blight',
+          disease: 'early_blight',
+          probability: 0.92,
+        },
+      ],
       supportLevel: 'lab_only',
       modelVersion: 'plant-v1',
       createdAt: '2026-11-02T17:00:00Z',
@@ -227,10 +242,13 @@ describe('diagnosis feedback', () => {
     await user.click(screen.getByRole('button', { name: 'Submit for diagnosis' }))
 
     expect(
-      await screen.findByText(
-        /This photo does not appear to match the crop selected for this parcel/,
-      ),
+      await screen.findByText(/This photo does not look like the crop selected for this parcel/),
     ).toBeInTheDocument()
+    expect(screen.getByText('Crop mismatch')).toBeInTheDocument()
+    expect(screen.queryByText('Confident')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Most likely diseases' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+    expect(screen.queryByText('early blight')).not.toBeInTheDocument()
   })
 })
 
