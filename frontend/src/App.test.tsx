@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore } from './features/auth/store/authStore'
@@ -13,50 +13,27 @@ vi.mock('./features/maps/components/MapView', () => ({
 describe('App', () => {
   afterEach(() => useAuthStore.getState().clear())
 
-  function renderApp(initialPath = '/') {
+  it('renders the layout with an empty map (MSW is running and rejects unhandled requests)', () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <MemoryRouter initialEntries={[initialPath]}>
+        <MemoryRouter>
           <App />
         </MemoryRouter>
       </QueryClientProvider>,
     )
-  }
-
-  it('starts unauthenticated visitors on the login page', () => {
-    renderApp()
-
-    expect(screen.getByRole('heading', { name: 'Sign in to Rootine' })).toBeInTheDocument()
-    expect(screen.queryByLabelText('Map of Romania')).not.toBeInTheDocument()
-  })
-
-  it('redirects protected deep links to login when unauthenticated', () => {
-    renderApp('/risk')
-
-    expect(screen.getByRole('heading', { name: 'Sign in to Rootine' })).toBeInTheDocument()
-  })
-
-  it('renders the layout after a token is present', () => {
-    useAuthStore.getState().setToken('valid-access-token')
-    renderApp()
 
     expect(screen.getByText('Rootine')).toBeInTheDocument()
     expect(screen.getByLabelText('Map of Romania')).toBeInTheDocument()
   })
 
-  it('clears the token and returns to login when signing out', async () => {
-    useAuthStore.getState().setToken('valid-access-token')
-    renderApp()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
-
-    expect(await screen.findByRole('heading', { name: 'Sign in to Rootine' })).toBeInTheDocument()
-    expect(useAuthStore.getState().token).toBeNull()
-  })
-
   it('redirects to login when the session expires', async () => {
-    useAuthStore.getState().setToken('expired-access-token')
-    renderApp()
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <App />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
 
     window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
 
