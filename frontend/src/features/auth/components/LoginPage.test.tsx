@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -20,6 +21,20 @@ vi.mock('./LoginMapBackdrop', () => ({
   LoginMapBackdrop: () => null,
 }))
 
+function renderLoginPage(queryClient = new QueryClient(), sessionExpired = false) {
+  const initialEntries = sessionExpired
+    ? [{ pathname: '/login', state: { sessionExpired: true } }]
+    : ['/login']
+
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={initialEntries}>
+        <LoginPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
 afterEach(() => {
   useAuthStore.getState().clear()
   vi.clearAllMocks()
@@ -27,17 +42,15 @@ afterEach(() => {
 
 describe('LoginPage authentication', () => {
   it('stores the returned token after successful login', async () => {
+    const queryClient = new QueryClient()
+    queryClient.setQueryData(['parcels'], [{ id: 'user-a-parcel' }])
     vi.mocked(login).mockResolvedValue({
       accessToken: 'new-access-token',
       tokenType: 'Bearer',
       expiresIn: 3600,
     })
 
-    render(
-      <MemoryRouter>
-        <LoginPage />
-      </MemoryRouter>,
-    )
+    renderLoginPage(queryClient)
 
     fireEvent.change(screen.getByLabelText('Email'), {
       target: { value: 'farmer@example.com' },
@@ -48,6 +61,7 @@ describe('LoginPage authentication', () => {
     await waitFor(() => {
       expect(useAuthStore.getState().token).toBe('new-access-token')
     })
+    expect(queryClient.getQueryData(['parcels'])).toBeUndefined()
     expect(login).toHaveBeenCalledWith({
       email: 'farmer@example.com',
       password: 'correct-password',
@@ -60,11 +74,7 @@ describe('LoginPage authentication', () => {
       email: 'farmer@example.com',
     })
 
-    render(
-      <MemoryRouter>
-        <LoginPage />
-      </MemoryRouter>,
-    )
+    renderLoginPage()
 
     fireEvent.click(screen.getByRole('button', { name: 'Create an account' }))
     fireEvent.change(screen.getByLabelText('Email'), {
@@ -95,11 +105,7 @@ describe('LoginPage authentication', () => {
 
 describe('LoginPage registration validation', () => {
   it('does not register when the password confirmation does not match', async () => {
-    render(
-      <MemoryRouter>
-        <LoginPage />
-      </MemoryRouter>,
-    )
+    renderLoginPage()
 
     fireEvent.click(screen.getByRole('button', { name: 'Create an account' }))
     fireEvent.change(screen.getByLabelText('Email'), {
@@ -116,11 +122,7 @@ describe('LoginPage registration validation', () => {
   })
 
   it('blocks weak passwords and allows medium-strength registration', async () => {
-    render(
-      <MemoryRouter>
-        <LoginPage />
-      </MemoryRouter>,
-    )
+    renderLoginPage()
 
     fireEvent.click(screen.getByRole('button', { name: 'Create an account' }))
     fireEvent.change(screen.getByLabelText('Email'), {
@@ -139,11 +141,7 @@ describe('LoginPage registration validation', () => {
   })
 
   it('shows an inline warning when a registration password is too short', () => {
-    render(
-      <MemoryRouter>
-        <LoginPage />
-      </MemoryRouter>,
-    )
+    renderLoginPage()
 
     fireEvent.click(screen.getByRole('button', { name: 'Create an account' }))
     fireEvent.change(screen.getByLabelText('Email'), {
@@ -160,11 +158,7 @@ describe('LoginPage registration validation', () => {
   })
 
   it('updates the password strength meter while registering', () => {
-    render(
-      <MemoryRouter>
-        <LoginPage />
-      </MemoryRouter>,
-    )
+    renderLoginPage()
 
     fireEvent.click(screen.getByRole('button', { name: 'Create an account' }))
     expect(screen.queryByRole('progressbar', { name: 'Password strength' })).not.toBeInTheDocument()
@@ -180,11 +174,7 @@ describe('LoginPage registration validation', () => {
   })
 
   it('toggles visibility independently for each password field', () => {
-    render(
-      <MemoryRouter>
-        <LoginPage />
-      </MemoryRouter>,
-    )
+    renderLoginPage()
 
     fireEvent.click(screen.getByRole('button', { name: 'Create an account' }))
     fireEvent.change(screen.getByLabelText('Password'), {
@@ -216,11 +206,7 @@ describe('LoginPage authentication errors', () => {
   it('shows a friendly message when registration email is already in use', async () => {
     vi.mocked(register).mockRejectedValue(new ApiError(409, 'Request failed with status 409'))
 
-    render(
-      <MemoryRouter>
-        <LoginPage />
-      </MemoryRouter>,
-    )
+    renderLoginPage()
 
     fireEvent.click(screen.getByRole('button', { name: 'Create an account' }))
     fireEvent.change(screen.getByLabelText('Email'), {
@@ -241,11 +227,7 @@ describe('LoginPage authentication errors', () => {
   it('shows a friendly message for a weak password response', async () => {
     vi.mocked(register).mockRejectedValue(new ApiError(422, 'Request failed with status 422'))
 
-    render(
-      <MemoryRouter>
-        <LoginPage />
-      </MemoryRouter>,
-    )
+    renderLoginPage()
 
     fireEvent.click(screen.getByRole('button', { name: 'Create an account' }))
     fireEvent.change(screen.getByLabelText('Email'), {
@@ -266,11 +248,7 @@ describe('LoginPage authentication errors', () => {
   it('shows a friendly message for invalid login credentials', async () => {
     vi.mocked(login).mockRejectedValue(new ApiError(401, 'Request failed with status 401'))
 
-    render(
-      <MemoryRouter>
-        <LoginPage />
-      </MemoryRouter>,
-    )
+    renderLoginPage()
 
     fireEvent.change(screen.getByLabelText('Email'), {
       target: { value: 'farmer@example.com' },
@@ -287,21 +265,13 @@ describe('LoginPage authentication errors', () => {
 
 describe('LoginPage session state', () => {
   it('shows the session-expired message only after an expired session redirect', () => {
-    const { unmount } = render(
-      <MemoryRouter>
-        <LoginPage />
-      </MemoryRouter>,
-    )
+    const { unmount } = renderLoginPage()
 
     expect(screen.getByText('Sign in to continue.')).toBeInTheDocument()
     expect(screen.queryByText('Your session expired. Sign in to continue.')).not.toBeInTheDocument()
 
     unmount()
-    render(
-      <MemoryRouter initialEntries={[{ pathname: '/login', state: { sessionExpired: true } }]}>
-        <LoginPage />
-      </MemoryRouter>,
-    )
+    renderLoginPage(new QueryClient(), true)
 
     expect(screen.getByText('Your session expired. Sign in to continue.')).toBeInTheDocument()
   })

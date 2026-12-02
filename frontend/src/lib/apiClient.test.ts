@@ -6,7 +6,6 @@ import {
   ApiError,
   apiFetch,
   createParcel,
-  getDemoToken,
   getParcels,
   login,
   openAlertStream,
@@ -45,16 +44,6 @@ describe('apiFetch authorization', () => {
     await apiFetch('/ping')
 
     expect(authorization).toBeNull()
-  })
-
-  it('gets the local demo access token', async () => {
-    const token = await getDemoToken()
-
-    expect(token).toEqual({
-      accessToken: 'demo-access-token',
-      tokenType: 'Bearer',
-      expiresIn: 3600,
-    })
   })
 
   it('registers without sending an existing token and uses the contract request body', async () => {

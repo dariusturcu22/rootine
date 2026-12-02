@@ -1,12 +1,15 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { NavLink, Outlet, useNavigate } from 'react-router'
 import { useAuthStore } from '../features/auth/store/authStore'
 import './MainLayout.css'
 
 export function MainLayout() {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const clearToken = useAuthStore((state) => state.clear)
 
   function handleLogout() {
+    queryClient.clear()
     clearToken()
     navigate('/login', { replace: true })
   }

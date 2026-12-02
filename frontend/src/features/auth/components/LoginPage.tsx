@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { ApiError, login, register, type LoginRequest } from '../../../lib/apiClient'
@@ -13,6 +14,7 @@ const PASSWORD_STRENGTH_MAX = 3
 export function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
+  const queryClient = useQueryClient()
   const setToken = useAuthStore((state) => state.setToken)
   const [mode, setMode] = useState<'login' | 'register'>('login')
   const [email, setEmail] = useState('')
@@ -57,6 +59,7 @@ export function LoginPage() {
       }
 
       const response = await login(credentials)
+      queryClient.clear()
       setToken(response.accessToken)
       navigate('/', { replace: true })
     } catch (authError) {

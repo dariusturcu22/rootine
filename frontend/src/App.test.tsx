@@ -13,14 +13,15 @@ vi.mock('./features/maps/components/MapView', () => ({
 describe('App', () => {
   afterEach(() => useAuthStore.getState().clear())
 
-  function renderApp(initialPath = '/') {
+  function renderApp(initialPath = '/', queryClient = new QueryClient()) {
     render(
-      <QueryClientProvider client={new QueryClient()}>
+      <QueryClientProvider client={queryClient}>
         <MemoryRouter initialEntries={[initialPath]}>
           <App />
         </MemoryRouter>
       </QueryClientProvider>,
     )
+    return queryClient
   }
 
   it('starts unauthenticated visitors on the login page', () => {
@@ -46,12 +47,15 @@ describe('App', () => {
 
   it('clears the token and returns to login when signing out', async () => {
     useAuthStore.getState().setToken('valid-access-token')
-    renderApp()
+    const queryClient = new QueryClient()
+    queryClient.setQueryData(['parcels'], [{ id: 'user-a-parcel' }])
+    renderApp('/', queryClient)
 
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
 
     expect(await screen.findByRole('heading', { name: 'Sign in to Rootine' })).toBeInTheDocument()
     expect(useAuthStore.getState().token).toBeNull()
+    expect(queryClient.getQueryData(['parcels'])).toBeUndefined()
   })
 
   it('redirects to login when the session expires', async () => {
