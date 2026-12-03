@@ -48,6 +48,10 @@ SCREEN_FOLD = 0
 CONFIRM_FOLDS = (1, 2)
 HOLDOUT_SOURCES = ("gvlid", "plantdoc")
 STAGES = ("baselines", "screen", "confirm", "holdout", "final", "summary")
+TIMED = "timed"
+TIMED_ORDER = (DEFAULT, "lrlow", "field50", "nozoom", "lrhigh")
+FINISHING_MINUTES = 25
+SHORTEST_RUN_MINUTES = 35
 FINGERPRINT_LENGTH = 8
 SECONDS_PER_MINUTE = 60
 PERCENT = 100.0
@@ -102,9 +106,15 @@ def final_setting(challenger: str, scores: dict[str, list[float | None]]) -> str
 
 
 class Experiments:
-    def __init__(self, args: argparse.Namespace, run: Callable[..., Any] = subprocess.run) -> None:
+    def __init__(
+        self,
+        args: argparse.Namespace,
+        run: Callable[..., Any] = subprocess.run,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
         self.args = args
         self.run = run
+        self.clock = clock
         manifests = [args.train_manifest, args.test_manifest]
         self.results = args.results / f"data-{data_fingerprint(manifests)}"
         self.results.mkdir(parents=True, exist_ok=True)
@@ -144,7 +154,7 @@ class Experiments:
             arguments += ["--source", source]
         self.step(f"test {folder}", "eval_field.py", arguments, output / "metrics.json")
 
-    def train(self, name: str, setting: str, validation: list[str]) -> None:
+    def train(self, name: str, setting: str, validation: list[str], test: bool = True) -> None:
         output = self.results / "runs" / name
         arguments = [
             "--init-weights", str(self.args.init_weights),
@@ -157,7 +167,8 @@ class Experiments:
             *SETTINGS[setting],
             *shlex.split(self.args.train_extra),
         ]  # fmt: skip
-        if self.step(f"train {name}", "finetune.py", arguments, output / "metrics.json"):
+        done = self.step(f"train {name}", "finetune.py", arguments, output / "metrics.json")
+        if done and test:
             self.evaluate(name, output / "model.onnx", name)
 
     def train_fold(self, setting: str, fold: int) -> None:
@@ -204,8 +215,31 @@ class Experiments:
             if model.is_file():
                 self.evaluate(name, model, f"{name}-only-{source}", source=source)
 
-    def final(self) -> None:
-        name = fold_run(self.chosen()[1], SCREEN_FOLD)
+    def minutes_left(self) -> float:
+        """Training time left before the deadline, keeping time to calibrate and test."""
+        return (self.args.deadline - self.clock()) / SECONDS_PER_MINUTE - FINISHING_MINUTES
+
+    def timed(self) -> None:
+        """As many settings as fit before --deadline, then the best one, calibrated and tested."""
+        if self.args.deadline is None:
+            raise SystemExit("--stage timed needs --deadline")
+        for setting in TIMED_ORDER:
+            name = fold_run(setting, SCREEN_FOLD)
+            left = self.minutes_left()
+            if setting != DEFAULT and left < SHORTEST_RUN_MINUTES:
+                log.info("== %.0f minutes left, not starting %s", max(left, 0), name)
+                continue
+            limit = ["--max-minutes", f"{max(left, SHORTEST_RUN_MINUTES):.0f}"]
+            self.train(name, setting, ["--val-fold", str(SCREEN_FOLD), *limit], test=False)
+        winner = screen_winner(self.screen_scores())
+        self.final(winner)
+        self.baselines()
+        text = render_summary(self.results, winner, winner, confirmed=False)
+        (self.results / "summary.md").write_text(text, encoding="utf-8")
+        log.info("\n%s\nSaved to %s", text, self.results / "summary.md")
+
+    def final(self, setting: str | None = None) -> None:
+        name = fold_run(setting or self.chosen()[1], SCREEN_FOLD)
         model = self.results / "runs" / name / "model.onnx"
         output = self.results / "calibration"
         arguments = [
@@ -293,17 +327,20 @@ def average_lines(results: Path, challenger: str) -> list[str]:
     return lines
 
 
-def render_summary(results: Path, challenger: str, setting: str) -> str:
-    lines = [
-        "# Fine-tuning experiments",
-        "",
-        f"- Best on the screening fold: **{challenger}**.",
+def render_summary(results: Path, challenger: str, setting: str, confirmed: bool = True) -> str:
+    confirmation = [
         f"- Setting kept after confirmation: **{setting}**.",
-        f"- Final model: **{fold_run(setting, SCREEN_FOLD)}**, calibrated, in `final-model/`.",
         "",
         "## Confirmation",
         "",
         *average_lines(results, challenger),
+    ]
+    lines = [
+        "# Fine-tuning experiments",
+        "",
+        f"- Final model: **{fold_run(setting, SCREEN_FOLD)}**, calibrated, in `final-model/`.",
+        f"- Best on the screening fold: **{challenger}**.",
+        *(confirmation if confirmed else ["- Chosen on fold 0 only (time limit)."]),
         "",
         "## Validation (field_train, used to choose)",
         "",
@@ -332,7 +369,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--results", type=Path, required=True)
     parser.add_argument("--init-weights", type=Path, required=True)
     parser.add_argument("--baseline", type=parse_baseline, action="append", default=[])
-    parser.add_argument("--stage", choices=(*STAGES, "all"), default="all")
+    parser.add_argument("--stage", choices=(*STAGES, TIMED, "all"), default="all")
+    parser.add_argument("--deadline", type=float, default=None, help="Unix time, for timed")
     parser.add_argument(
         "--train-manifest", type=Path, default=DATASETS / "field_train_manifest.csv"
     )

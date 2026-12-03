@@ -145,3 +145,9 @@ def test_an_epoch_that_forgets_the_lab_photos_is_rejected():
 
 def test_an_epoch_that_stops_calling_healthy_leaves_healthy_is_rejected():
     assert not fd.is_better(scores(0.9, healthy=0.5), scores(0.6), 0.9, 0.9)
+
+
+def test_out_of_time_leaves_room_for_the_next_epoch():
+    assert not fd.out_of_time(100.0, 50.0, None)
+    assert not fd.out_of_time(100.0, 50.0, 150.0)
+    assert fd.out_of_time(101.0, 50.0, 150.0)

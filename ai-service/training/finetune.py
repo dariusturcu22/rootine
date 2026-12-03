@@ -16,11 +16,11 @@ Run from the ai-service folder (on Colab, after fetch_images.py and prepare_plan
 """
 
 import argparse
-import io
 import json
 import logging
 import random
 import sys
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -28,6 +28,7 @@ import numpy as np
 import pandas as pd
 import torch
 import torch.nn as nn
+from PIL import Image
 from torch.utils.data import DataLoader, Dataset, WeightedRandomSampler
 
 AI_SERVICE_DIR = Path(__file__).resolve().parents[1]
@@ -45,6 +46,7 @@ from finetune_data import (  # noqa: E402
     headline,
     is_better,
     masked_predictions,
+    out_of_time,
     split_field_rows,
 )
 from train import (  # noqa: E402
@@ -59,13 +61,14 @@ from train import (  # noqa: E402
 )
 
 from app.inference.classifier import load_labels  # noqa: E402
-from app.inference.preprocess import preprocess_image  # noqa: E402
+from app.inference.preprocess import image_to_tensor, preprocess_image  # noqa: E402
 
 DATASETS = TRAINING_DIR / "datasets"
 MODEL_DIR = AI_SERVICE_DIR / "models" / "plant-v1"
 FLIP_PROBABILITY = 0.5
 LAB_BACKGROUND_PROBABILITY = 0.4
 ONNX_CHECK_PHOTOS = 8
+SECONDS_PER_MINUTE = 60
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 log = logging.getLogger("finetune")
@@ -94,21 +97,20 @@ class MixedDataset(Dataset):
     def __len__(self) -> int:
         return len(self.paths)
 
-    def _augmented_bytes(self, index: int, raw: bytes) -> bytes:
+    def _augmented(self, index: int, raw: bytes) -> Image.Image:
         sample_seed = _sample_seed(self.seed, self.epoch, index)
         if self.kinds[index] == LAB:
             image = augment_image_bytes(raw, self.lab_augmentor, seed=sample_seed)
         else:
             image = augment_field_photo(raw, self.field_augmentor, sample_seed, self.min_zoom_scale)
-        buffer = io.BytesIO()
-        image.save(buffer, format="PNG")
-        return buffer.getvalue()
+        return image
 
     def __getitem__(self, index: int) -> tuple[torch.Tensor, int]:
         raw = (self.roots[self.kinds[index]] / self.paths[index]).read_bytes()
-        tensor = preprocess_image(
-            self._augmented_bytes(index, raw) if self.train else raw, IMG_SIZE, MEAN, STD
-        )[0]
+        if self.train:
+            tensor = image_to_tensor(self._augmented(index, raw), IMG_SIZE, MEAN, STD)[0]
+        else:
+            tensor = preprocess_image(raw, IMG_SIZE, MEAN, STD)[0]
         flip_draw = random.Random(_sample_seed(self.seed, self.epoch, index)).random()
         if self.train and flip_draw < FLIP_PROBABILITY:
             tensor = tensor[:, :, ::-1].copy()
@@ -248,7 +250,9 @@ def train_loop(
     lab_floor = start["lab"]["macro_f1"] - args.max_lab_drop
     healthy_floor = start["healthy_in_field_style"]["accuracy"] - args.max_lab_drop
     history, best, best_epoch = [{"epoch": 0, **start}], None, 0
+    started = time.monotonic()
     for epoch in range(1, args.epochs + 1):
+        epoch_started = time.monotonic()
         data.train_dataset.set_epoch(epoch)
         loss, _, _ = run_epoch(model, data.train_loader, criterion, optimizer, device)
         scheduler.step()
@@ -265,6 +269,11 @@ def train_loop(
             torch.save(checkpoint, out / "best.pt")
         elif best is not None and epoch - best_epoch >= args.patience:
             log.info("Early stopping at epoch %d (best epoch %d)", epoch, best_epoch)
+            break
+        now = time.monotonic()
+        limit = None if args.max_minutes is None else args.max_minutes * SECONDS_PER_MINUTE
+        if out_of_time(now - started, now - epoch_started, limit):
+            log.info("Time limit reached after epoch %d", epoch)
             break
     return history, best, best_epoch
 
@@ -286,6 +295,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--lab-val-samples", type=int, default=2000)
     parser.add_argument("--epochs", type=int, default=8)
     parser.add_argument("--patience", type=int, default=3)
+    parser.add_argument("--max-minutes", type=float, default=None, help="stop training in time")
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--backbone-lr", type=float, default=1e-4)
     parser.add_argument("--head-lr", type=float, default=1e-3)

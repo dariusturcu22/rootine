@@ -112,6 +112,11 @@ def headline(truth: np.ndarray, predicted: np.ndarray) -> dict[str, float]:
     }
 
 
+def out_of_time(elapsed: float, last_epoch: float, limit: float | None) -> bool:
+    """True when one more epoch as long as the last one would pass the time limit."""
+    return limit is not None and elapsed + last_epoch > limit
+
+
 def zoom_box(
     width: int, height: int, rng: random.Random, min_scale: float
 ) -> tuple[int, int, int, int]:

@@ -129,3 +129,15 @@ def test_a_failed_run_is_reported_and_the_rest_continues(tmp_path):
     run_all(experiments)
     assert experiments.failures == ["train field50-f1"]
     assert (experiments.results / "final-model" / "run.txt").read_text().strip() == "default-f0"
+
+
+@pytest.mark.parametrize(("hours", "trained"), [(10.0, 5), (0.5, 1)])
+def test_timed_stage_fits_the_deadline_and_always_gives_a_model(tmp_path, hours, trained):
+    scripts = FakeScripts()
+    experiments = make_experiments(tmp_path, scripts)
+    experiments.clock = lambda: 0.0
+    experiments.args.deadline = hours * 3600
+    experiments.timed()
+    assert sum(call.startswith("finetune.py") for call in scripts.calls) == trained
+    winner = "field50-f0" if trained > 1 else "default-f0"
+    assert (experiments.results / "final-model" / "run.txt").read_text().strip() == winner
