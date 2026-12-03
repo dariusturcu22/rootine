@@ -3,6 +3,8 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
+from app.weather.registry import WEATHER_RULES
+
 LABELS_PATH = Path(__file__).parent.parent / "models" / "plant-v1" / "labels.csv"
 CROPS_PATH = Path(__file__).parent.parent / "models" / "plant-v1" / "crops.json"
 
@@ -43,19 +45,27 @@ def test_crops_json_weather_rules_match_labels_csv():
             )
 
 
-def test_unused_weather_rules_are_not_referenced():
-    """gubler_thomas does not appear don't appear in labels.csv, so no
-    crop in crops.json should reference them."""
+def test_all_enabled_crops_have_registered_weather_rules():
+    """Every enabled crop must have at least one weather rule, and all rules in
+    labels.csv / crops.json must be registered in WEATHER_RULES."""
     rows = _load_labels_rows()
     rules_in_csv = {row["weather_rule"] for row in rows} - {"none", ""}
-    assert rules_in_csv == {"hutton", "mills", "spotts", "tomcast"}
+    assert rules_in_csv == {
+        "foliar_wetness",
+        "gubler_thomas",
+        "hutton",
+        "mills",
+        "spotts",
+        "tomcast",
+    }
+    assert rules_in_csv <= set(WEATHER_RULES)
 
     crops_config = _load_crops_config()
-    unused_rules = {"gubler_thomas"}
     for crop, config in crops_config.items():
-        assert unused_rules.isdisjoint(config["weather_rules"]), (
-            f"{crop} references a weather rule not present in labels.csv"
-        )
+        if config["enabled"]:
+            assert config["weather_rules"], f"Enabled crop '{crop}' has no weather_rules"
+        for rule in config["weather_rules"]:
+            assert rule in WEATHER_RULES, f"Crop '{crop}' references unknown rule '{rule}'"
 
 
 def test_multiclass_crops_in_labels_csv_are_enabled():
