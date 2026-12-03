@@ -21,11 +21,12 @@ from tests.fakes import (
     TOMATO_EARLY_BLIGHT,
     FakeSession,
     logits_favouring,
+    uncalibrated,
 )
 
 LABELS = load_labels(MODEL_DIR / "labels.csv")
 CROPS = load_crops(MODEL_DIR / "crops.json")
-METADATA = load_metadata(MODEL_DIR / "metadata.json")
+METADATA = uncalibrated(load_metadata(MODEL_DIR / "metadata.json"))
 INPUT_SIZE = METADATA["input_size"]
 TOP_PREDICTION_COUNT = 3
 POTATO_CLASS_COUNT = 3
