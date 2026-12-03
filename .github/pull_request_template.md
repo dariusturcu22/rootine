@@ -19,6 +19,7 @@
 - [ ] Tests added or updated for what this PR changes
 - [ ] Docs updated
 - [ ] API contract updated in `docs/api/` (if an endpoint changed)
+- [ ] The other side's representative is mentioned in this PR (if an endpoint changed)
 - [ ] No datasets, models or secrets in the diff
 - [ ] `Closes #<issue>` is in this description
 - [ ] Branch name, commit types and PR title follow Conventional Commits (`type(scope): description`)
