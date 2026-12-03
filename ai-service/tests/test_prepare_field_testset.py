@@ -342,3 +342,74 @@ def test_unreadable_files_are_reported(tmp_path, monkeypatch):
     kept, excluded = prep.add_features(images)
     assert kept.empty
     assert excluded["reason"].tolist() == ["unreadable"]
+
+
+def test_a_photo_filed_under_two_classes_is_dropped_with_its_copy():
+    base = 0x0123456789ABCDEF
+    images = pd.DataFrame(
+        {
+            "path": ["a.jpg", "b.jpg", "c.jpg", "d.jpg"],
+            "class_id": [1, 2, 3, 3],
+            "dhash": np.array(
+                [base, flip_bits(base, [5]), flip_bits(base, range(0, 30)), 7], dtype=np.uint64
+            ),
+        }
+    )
+    kept, conflicts = prep.remove_conflicting_labels(images, max_distance=4)
+    assert kept["path"].tolist() == ["c.jpg", "d.jpg"]
+    assert conflicts["path"].tolist() == ["a.jpg", "b.jpg"]
+    assert set(conflicts["reason"]) == {"conflicting_label"}
+
+
+def test_copies_under_the_same_class_are_kept():
+    base = 0x0123456789ABCDEF
+    images = pd.DataFrame(
+        {
+            "path": ["a.jpg", "b.jpg"],
+            "class_id": [4, 4],
+            "dhash": np.array([base, flip_bits(base, [5])], dtype=np.uint64),
+        }
+    )
+    kept, conflicts = prep.remove_conflicting_labels(images, max_distance=4)
+    assert len(kept) == 2
+    assert conflicts.empty
+
+
+def test_cleaning_drops_rejected_photos_and_tags_scenes():
+    images = pd.DataFrame({"path": ["a.jpg", "b.jpg", "c.jpg"], "class_id": [1, 1, 2]})
+    cleaning = pd.DataFrame(
+        {
+            "path": ["a.jpg", "b.jpg", "c.jpg"],
+            "reason": ["", "near_duplicate", ""],
+            "cluster": [7, 7, 9],
+        }
+    )
+    kept, dropped = prep.apply_cleaning(images, cleaning)
+    assert kept["path"].tolist() == ["a.jpg", "c.jpg"]
+    assert kept["scene_key"].tolist() == ["scene:7", "scene:9"]
+    assert dropped["reason"].tolist() == ["near_duplicate"]
+
+
+def test_cleaning_refuses_photos_it_never_saw():
+    images = pd.DataFrame({"path": ["new.jpg"], "class_id": [1]})
+    cleaning = pd.DataFrame({"path": ["old.jpg"], "reason": [""], "cluster": [1]})
+    with pytest.raises(SystemExit):
+        prep.apply_cleaning(images, cleaning)
+
+
+def test_a_second_set_of_keys_also_joins_photos_into_one_group():
+    base = 0x0123456789ABCDEF
+    far = flip_bits(base, list(range(0, 30)))
+    groups = prep.group_near_duplicates(
+        [base, far], max_distance=3, keys=[None, None], extra_keys=["scene:1", "scene:1"]
+    )
+    assert groups[0] == groups[1]
+
+
+def test_very_long_member_names_are_shortened_and_stay_distinct():
+    long_a = "repo-master/train/Leaf/" + "a" * 200 + "-one.jpg"
+    long_b = "repo-master/train/Leaf/" + "a" * 200 + "-two.jpg"
+    first, second = fetch.safe_member_path(long_a), fetch.safe_member_path(long_b)
+    assert len(first.name) <= fetch.MAX_NAME_LENGTH
+    assert first.suffix == ".jpg"
+    assert first != second

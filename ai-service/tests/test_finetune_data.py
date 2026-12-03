@@ -123,3 +123,25 @@ def test_augmented_field_photo_is_small_enough_and_repeatable():
     assert max(first.size) <= fd.ZOOM_MAX_SIDE_PIXELS
     assert first.size == second.size
     assert first.mode == "RGB"
+
+
+def scores(field_f1: float, lab_f1: float = 0.99, healthy: float = 0.99) -> dict:
+    return {
+        "field_crop_given": {"macro_f1": field_f1},
+        "lab": {"macro_f1": lab_f1},
+        "healthy_in_field_style": {"accuracy": healthy},
+    }
+
+
+def test_a_better_field_score_wins_when_nothing_was_forgotten():
+    assert fd.is_better(scores(0.7), None, 0.9, 0.9)
+    assert fd.is_better(scores(0.7), scores(0.6), 0.9, 0.9)
+    assert not fd.is_better(scores(0.5), scores(0.6), 0.9, 0.9)
+
+
+def test_an_epoch_that_forgets_the_lab_photos_is_rejected():
+    assert not fd.is_better(scores(0.9, lab_f1=0.5), None, 0.9, 0.9)
+
+
+def test_an_epoch_that_stops_calling_healthy_leaves_healthy_is_rejected():
+    assert not fd.is_better(scores(0.9, healthy=0.5), scores(0.6), 0.9, 0.9)

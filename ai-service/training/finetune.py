@@ -43,6 +43,7 @@ from finetune_data import (  # noqa: E402
     class_weights,
     combine_training_rows,
     headline,
+    is_better,
     masked_predictions,
     split_field_rows,
 )
@@ -121,18 +122,24 @@ class Data:
     train_loader: DataLoader
     field_loader: DataLoader
     lab_loader: DataLoader
+    healthy_loader: DataLoader
     field_crops: list[str]
     class_crops: list[str]
 
 
 def validation_loader(
-    rows: pd.DataFrame, kind: str, roots: dict[str, Path], args: argparse.Namespace
+    rows: pd.DataFrame,
+    kind: str,
+    roots: dict[str, Path],
+    args: argparse.Namespace,
+    field_style: bool = False,
 ) -> DataLoader:
+    """Photos as they are, or (field_style) with the same random outdoor look as in training."""
     table = pd.DataFrame(
         {"path": rows["path"], "kind": kind, "target": rows["class_id"], "weight": 1.0}
     )
     return DataLoader(
-        MixedDataset(table, roots, False, args),
+        MixedDataset(table, roots, field_style, args),
         batch_size=args.batch_size,
         num_workers=args.num_workers,
     )
@@ -147,6 +154,11 @@ def build_data(args: argparse.Namespace) -> Data:
     lab_val_all = lab[lab["split"] == "val"]
     lab_val = lab_val_all.sample(
         min(args.lab_val_samples, len(lab_val_all)), random_state=args.seed
+    )
+    healthy_ids = [label.class_id for label in labels if label.disease == "healthy"]
+    lab_healthy = lab_val_all[lab_val_all["class_id"].isin(healthy_ids)].sample(
+        min(args.lab_val_samples, int(lab_val_all["class_id"].isin(healthy_ids).sum())),
+        random_state=args.seed,
     )
     table = combine_training_rows(lab[lab["split"] == "train"], field_train, args.field_fraction)
     roots = {LAB: args.lab_root, FIELD: args.field_root}
@@ -168,6 +180,7 @@ def build_data(args: argparse.Namespace) -> Data:
         ),
         field_loader=validation_loader(field_val, FIELD, roots, args),
         lab_loader=validation_loader(lab_val, LAB, roots, args),
+        healthy_loader=validation_loader(lab_healthy, LAB, roots, args, field_style=True),
         field_crops=field_val["crop"].tolist(),
         class_crops=[label.crop for label in labels],
     )
@@ -191,11 +204,13 @@ def evaluate_both(
     """Field validation with the crop given (like the service) and lab validation without."""
     field_logits, field_truth = collect_logits(model, data.field_loader, device)
     lab_logits, lab_truth = collect_logits(model, data.lab_loader, device)
+    healthy_logits, healthy_truth = collect_logits(model, data.healthy_loader, device)
     masked = masked_predictions(field_logits, data.field_crops, data.class_crops)
     return {
         "field_crop_given": headline(field_truth, masked),
         "field_crop_unknown": headline(field_truth, field_logits.argmax(axis=1)),
         "lab": headline(lab_truth, lab_logits.argmax(axis=1)),
+        "healthy_in_field_style": headline(healthy_truth, healthy_logits.argmax(axis=1)),
     }
 
 
@@ -215,15 +230,6 @@ def build_optimizer(model: nn.Module, backbone_lr: float, head_lr: float) -> tor
     return torch.optim.AdamW([{"params": body, "lr": backbone_lr}, {"params": head, "lr": head_lr}])
 
 
-def is_better(candidate: dict, best: dict | None, lab_floor: float) -> bool:
-    """Better field F1 wins, but only if the lab F1 did not collapse (forgetting)."""
-    if candidate["lab"]["macro_f1"] < lab_floor:
-        return False
-    if best is None:
-        return True
-    return candidate["field_crop_given"]["macro_f1"] > best["field_crop_given"]["macro_f1"]
-
-
 def train_loop(
     model: nn.Module,
     data: Data,
@@ -240,6 +246,7 @@ def train_loop(
     start = evaluate_both(model, data, device)
     log.info(json.dumps({"epoch": 0, **start}))
     lab_floor = start["lab"]["macro_f1"] - args.max_lab_drop
+    healthy_floor = start["healthy_in_field_style"]["accuracy"] - args.max_lab_drop
     history, best, best_epoch = [{"epoch": 0, **start}], None, 0
     for epoch in range(1, args.epochs + 1):
         data.train_dataset.set_epoch(epoch)
@@ -248,7 +255,7 @@ def train_loop(
         scores = evaluate_both(model, data, device)
         history.append({"epoch": epoch, "train_loss": round(loss, 4), **scores})
         log.info(json.dumps(history[-1]))
-        if is_better(scores, best, lab_floor):
+        if is_better(scores, best, lab_floor, healthy_floor):
             best, best_epoch = scores, epoch
             checkpoint = {
                 "state_dict": model.state_dict(),

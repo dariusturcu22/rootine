@@ -51,6 +51,7 @@ PLANTVILLAGE_HASH_CACHE = DATASETS / "plantvillage_dhash.npy"
 TRAIN_MANIFEST = DATASETS / "field_train_manifest.csv"
 TEST_MANIFEST = DATASETS / "field_test_manifest.csv"
 EXCLUDED_MANIFEST = DATASETS / "field_excluded_manifest.csv"
+CLEANING = DATASETS / "field_cleaning.csv"
 DISTRIBUTION_REPORT = DATASETS / "field_class_distribution.txt"
 
 PLANTVILLAGE_REPO = "mohanty/PlantVillage"
@@ -92,6 +93,48 @@ SOURCES = {
         ("extra_raw/potato/Potato Leaf Disease Dataset in Uncontrolled Environment",),
         numbered_files=True,
     ),
+    "maize_sa": Source(
+        "Diseases of maize in the field (University of Pretoria)",
+        "CC BY 4.0",
+        "https://researchdata.up.ac.za/articles/dataset/Diseases_of_maize_in_the_field/20237613",
+        ("extra_raw/maize_sa",),
+        numbered_files=True,
+    ),
+    "plantseg": Source(
+        "PlantSeg",
+        "CC BY-NC 4.0",
+        "https://zenodo.org/records/17719108",
+        ("extra_raw/plantseg",),
+        numbered_files=False,
+    ),
+    "plant_pathology": Source(
+        "Plant Pathology 2021 (apple leaves)",
+        "Kaggle competition terms",
+        "https://huggingface.co/datasets/timm/plant-pathology-2021",
+        ("extra_raw/plant_pathology",),
+        numbered_files=False,
+    ),
+    "cherry_kg": Source(
+        "CherryLeaf-KG",
+        "CC BY 4.0",
+        "https://data.mendeley.com/datasets/wp3b6pz9gc",
+        ("extra_raw/cherry_kg",),
+        numbered_files=True,
+    ),
+    "tomato_pk": Source(
+        "Tomato Leaf Disease Classification Dataset in Pakistan (raw part)",
+        "CC BY 4.0",
+        "https://data.mendeley.com/datasets/3mbnb82mxd",
+        ("extra_raw/tomato_pk",),
+        numbered_files=False,
+    ),
+    "plantdoc_curated": Source(
+        "PlantDoc (healthy photos picked by hand)",
+        "CC BY 4.0",
+        "https://github.com/pratikkayal/PlantDoc-Dataset",
+        ("extra_raw/plantdoc_curated",),
+        numbered_files=False,
+    ),
 }
 
 SEED = 42
@@ -100,6 +143,7 @@ FOLD_COUNT = 5
 HASH_BITS = 64
 GROUP_MAX_DISTANCE = 3
 PLANTVILLAGE_MAX_DISTANCE = 6
+CONFLICT_MAX_DISTANCE = 4
 MIN_GROUPS_TO_SPLIT = 2
 MIN_CLASSES_FOR_DIAGNOSIS = 2
 HISTOGRAM_MARGIN = 6
@@ -294,13 +338,17 @@ def find_root(parent: list[int], index: int) -> int:
 
 
 def group_near_duplicates(
-    hashes: list[int], max_distance: int, keys: list[str | None] | None = None
+    hashes: list[int],
+    max_distance: int,
+    keys: list[str | None] | None = None,
+    extra_keys: list[str | None] | None = None,
 ) -> list[int]:
     """Group hashes that are within max_distance bits of each other (also through a chain).
 
     Two hashes that differ in at most max_distance bits are identical in at least one of
     max_distance + 1 slices, so comparing only inside slice buckets finds every pair.
-    Photos with the same text key are also put in one group (None or NaN means no key).
+    Photos with the same text key are also put in one group (None or NaN means no key); extra_keys
+    is a second set of such keys.
     """
     parent = list(range(len(hashes)))
     band_count = max_distance + 1
@@ -312,12 +360,26 @@ def group_near_duplicates(
             for first, second in itertools.combinations(members, 2):
                 if (hashes[first] ^ hashes[second]).bit_count() <= max_distance:
                     parent[find_root(parent, second)] = find_root(parent, first)
-    first_with_key: dict[str, int] = {}
-    for index, key in enumerate(keys or []):
-        if isinstance(key, str):
-            other = first_with_key.setdefault(key, index)
-            parent[find_root(parent, index)] = find_root(parent, other)
+    for key_list in (keys, extra_keys):
+        first_with_key: dict[str, int] = {}
+        for index, key in enumerate(key_list or []):
+            if isinstance(key, str):
+                other = first_with_key.setdefault(key, index)
+                parent[find_root(parent, index)] = find_root(parent, other)
     return [find_root(parent, index) for index in range(len(hashes))]
+
+
+def remove_conflicting_labels(
+    images: pd.DataFrame, max_distance: int
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Drop every photo that has a near copy filed under another class: its label is unknowable."""
+    hashes = [int(value) for value in images["dhash"]]
+    group = pd.Series(group_near_duplicates(hashes, max_distance), index=images.index)
+    classes_per_group = images["class_id"].groupby(group).transform("nunique")
+    conflicting = classes_per_group > 1
+    return images[~conflicting].reset_index(drop=True), images[conflicting].assign(
+        reason="conflicting_label"
+    )
 
 
 def nearest_distances(candidates: np.ndarray, references: np.ndarray) -> np.ndarray:
@@ -396,7 +458,8 @@ def build_manifests(images: pd.DataFrame, seed: int = SEED) -> tuple[pd.DataFram
     images = images.copy()
     hashes = [int(value) for value in images["dhash"]]
     keys = images["sequence_key"].tolist() if "sequence_key" in images.columns else None
-    images["group_id"] = group_near_duplicates(hashes, GROUP_MAX_DISTANCE, keys)
+    scenes = images["scene_key"].tolist() if "scene_key" in images.columns else None
+    images["group_id"] = group_near_duplicates(hashes, GROUP_MAX_DISTANCE, keys, scenes)
     groups = (
         images.groupby("group_id")
         .agg(class_id=("class_id", majority_class), size=("path", "count"))
@@ -407,7 +470,7 @@ def build_manifests(images: pd.DataFrame, seed: int = SEED) -> tuple[pd.DataFram
     train_groups = groups[groups["group_id"].map(split_of) == TRAIN]
     fold_of = assign_folds(train_groups, seed)
     images["fold"] = images["group_id"].map(fold_of).astype("Int64")
-    images = images.drop(columns=["dhash", "sequence_key"], errors="ignore")
+    images = images.drop(columns=["dhash", "sequence_key", "scene_key"], errors="ignore")
     images = images.sort_values("path").reset_index(drop=True)
     return images[images["split"] == TRAIN], images[images["split"] == TEST].drop(columns="fold")
 
@@ -450,6 +513,24 @@ def locate_plantvillage_zip(zip_path: Path | None) -> Path:
     return Path(hf_hub_download(PLANTVILLAGE_REPO, "data.zip", repo_type="dataset"))
 
 
+def apply_cleaning(
+    images: pd.DataFrame, cleaning: pd.DataFrame
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Drop the photos clean_field_data.py rejected and tag the rest with their scene cluster.
+
+    Photos of one scene (look-alikes below the duplicate threshold) share a scene_key, so they
+    always land in the same split.
+    """
+    verdict = cleaning.set_index("path")
+    if not set(images["path"]) <= set(verdict.index):
+        raise SystemExit("some photos are missing in field_cleaning.csv: run clean_field_data.py")
+    reason = images["path"].map(verdict["reason"]).fillna("")
+    cluster = images["path"].map(verdict["cluster"])
+    kept = images[reason == ""].reset_index(drop=True)
+    kept["scene_key"] = "scene:" + cluster[reason == ""].astype(int).astype(str).to_numpy()
+    return kept, images[reason != ""].assign(reason=reason[reason != ""])
+
+
 def remove_plantvillage_copies(
     images: pd.DataFrame, reference: np.ndarray, max_distance: int
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -483,7 +564,9 @@ def main() -> None:
         locate_plantvillage_zip(args.plantvillage_zip), PLANTVILLAGE_SPLITS, PLANTVILLAGE_HASH_CACHE
     )
     images, copies = remove_plantvillage_copies(images, reference, PLANTVILLAGE_MAX_DISTANCE)
-    excluded = pd.concat([excluded, copies])
+    images, conflicts = remove_conflicting_labels(images, CONFLICT_MAX_DISTANCE)
+    images, cleaned = apply_cleaning(images, pd.read_csv(CLEANING, keep_default_na=False))
+    excluded = pd.concat([excluded, copies, conflicts, cleaned])
     log.info("excluded: %s", excluded["reason"].value_counts().to_dict())
 
     train, test = build_manifests(images, args.seed)

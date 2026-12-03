@@ -137,3 +137,18 @@ def augment_field_photo(
     crop = image.crop(zoom_box(*image.size, random.Random(seed), min_scale))
     crop.thumbnail((ZOOM_MAX_SIDE_PIXELS, ZOOM_MAX_SIDE_PIXELS))
     return augmentor(crop, seed=seed)
+
+
+def is_better(candidate: dict, best: dict | None, lab_floor: float, healthy_floor: float) -> bool:
+    """Better field F1 wins, but only if the lab F1 and the healthy recall did not collapse.
+
+    Some crops have no healthy field photos, so fine-tuning could teach the model that an
+    outdoor photo of that crop is always diseased. The healthy check catches that.
+    """
+    if candidate["lab"]["macro_f1"] < lab_floor:
+        return False
+    if candidate["healthy_in_field_style"]["accuracy"] < healthy_floor:
+        return False
+    if best is None:
+        return True
+    return candidate["field_crop_given"]["macro_f1"] > best["field_crop_given"]["macro_f1"]
