@@ -15,6 +15,7 @@ select = ["E", "F", "I", "UP", "B", "N", "ANN", "T20", "ERA001", "C901", "PLR200
 "scripts/download_model.py" = ["T20"]
 "tests/test_clean_field_data.py" = ["PLR2004"]
 "tests/test_crops.py" = ["PLR2004"]
+"tests/test_eval_field.py" = ["PLR2004"]
 "tests/test_health.py" = ["PLR2004"]
 "tests/test_labels.py" = ["PLR2004"]
 "tests/test_predict_mock.py" = ["PLR2004"]
