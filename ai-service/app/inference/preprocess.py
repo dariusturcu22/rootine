@@ -15,6 +15,13 @@ def preprocess_image(data: bytes, size: int, mean: list[float], std: list[float]
             image = ImageOps.exif_transpose(opened_image).convert("RGB")
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as error:
         raise InvalidImageError("Cannot read image") from error
+    return image_to_tensor(image, size, mean, std)
+
+
+def image_to_tensor(
+    image: Image.Image, size: int, mean: list[float], std: list[float]
+) -> np.ndarray:
+    """Resize and normalize an upright RGB image into a tensor of shape (1, 3, size, size)."""
     image = image.resize((size, size))
     array = np.asarray(image, dtype=np.float32) / 255.0
     array = (array - np.asarray(mean, dtype=np.float32)) / np.asarray(std, dtype=np.float32)

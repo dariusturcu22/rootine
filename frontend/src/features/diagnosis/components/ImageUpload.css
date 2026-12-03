@@ -43,6 +43,31 @@
   gap: 16px;
 }
 
+.photo-tips {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--color-page);
+  color: var(--color-ink);
+  font-size: 0.88rem;
+}
+
+.photo-tips h3 {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.photo-tips ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 20px;
+  color: var(--color-muted);
+  line-height: 1.45;
+}
+
 .upload-dropzone {
   display: flex;
   align-items: center;
@@ -211,6 +236,32 @@
 
 .result-status-confident {
   color: var(--color-green);
+}
+
+.result-status-invalid_image,
+.result-status-crop_not_supported,
+.result-status-mismatch {
+  color: var(--color-bark);
+}
+
+.diagnosis-guidance {
+  margin: 0;
+  padding: 11px 14px;
+  border-left: 3px solid var(--color-bark);
+  border-radius: 0 12px 12px 0;
+  background: var(--color-page);
+  color: var(--color-ink);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.diagnosis-guidance-confident {
+  border-left-color: var(--color-green);
+}
+
+.diagnosis-guidance-mismatch {
+  border-left-width: 4px;
+  font-weight: 700;
 }
 
 .result-status-confident::before {
