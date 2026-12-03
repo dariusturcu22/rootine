@@ -57,6 +57,53 @@
   box-shadow: 0 14px 36px rgb(61 73 53 / 9%);
 }
 
+.risk-map-legend {
+  position: absolute;
+  z-index: 1000;
+  right: 18px;
+  bottom: 18px;
+  display: grid;
+  gap: 8px;
+  padding: 11px 13px;
+  border: 1px solid rgb(141 110 99 / 14%);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 94%);
+  box-shadow: 0 4px 16px rgb(25 38 27 / 15%);
+}
+
+.risk-map-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-ink);
+  font-size: 0.78rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.risk-map-legend-dot {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 50%;
+}
+
+.risk-map-status {
+  position: absolute;
+  z-index: 1000;
+  bottom: 18px;
+  left: 18px;
+  margin: 0;
+  padding: 10px 13px;
+  border: 1px solid rgb(141 110 99 / 14%);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 94%);
+  color: var(--color-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+  box-shadow: 0 4px 16px rgb(25 38 27 / 15%);
+}
+
 .rootine-leaflet-map {
   position: absolute;
   inset: 0;
@@ -221,6 +268,89 @@
   display: grid;
   gap: 12px;
   padding: 20px;
+}
+
+.risk-marker-card {
+  display: grid;
+  gap: 10px;
+  padding: 20px;
+}
+
+.risk-marker-card h2 {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: 1.18rem;
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.risk-marker-level {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 900;
+}
+
+.risk-marker-level > span {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.risk-marker-level-high {
+  color: #983d35;
+}
+
+.risk-marker-level-medium {
+  color: #80630b;
+}
+
+.risk-marker-level-low {
+  color: #347b47;
+}
+
+.risk-marker-level-not_modelled {
+  color: var(--color-muted);
+}
+
+.risk-marker-score {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding: 10px 0;
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-muted);
+  font-size: 0.88rem;
+}
+
+.risk-marker-score strong {
+  color: var(--color-ink);
+}
+
+.risk-marker-reason {
+  padding: 11px 12px;
+  border-radius: 10px;
+  background: var(--color-page);
+  color: var(--color-ink);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.risk-marker-reason p {
+  margin: 4px 0 0;
+}
+
+.risk-marker-note {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.74rem;
+  line-height: 1.45;
 }
 
 .parcel-card h2 {
@@ -417,6 +547,24 @@
   .map-frame {
     min-height: 420px;
     border-radius: 16px;
+  }
+
+  .risk-map-legend {
+    right: 10px;
+    bottom: 10px;
+    gap: 6px;
+    padding: 9px 10px;
+  }
+
+  .risk-map-legend-item {
+    font-size: 0.7rem;
+  }
+
+  .risk-map-status {
+    bottom: 10px;
+    left: 10px;
+    max-width: calc(100% - 190px);
+    font-size: 0.72rem;
   }
 
   .parcel-form {

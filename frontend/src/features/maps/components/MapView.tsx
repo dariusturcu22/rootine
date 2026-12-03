@@ -3,6 +3,7 @@ import 'leaflet-draw/dist/leaflet.draw.css'
 import type { DrawEvents, LatLng, Polygon as LeafletPolygon, Layer } from 'leaflet'
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import {
+  CircleMarker,
   FeatureGroup,
   MapContainer,
   Polygon,
@@ -15,15 +16,21 @@ import { EditControl } from 'react-leaflet-draw'
 import { Link } from 'react-router'
 import { MAP_CENTER, MAP_ZOOM } from '../../../config/env'
 import {
+  ApiError,
   getErrorMessage,
+  type HeatmapPoint,
   type Parcel,
   type ParcelGeometry,
   type Position,
+  type RiskLevel,
 } from '../../../lib/apiClient'
 import {
   useCreateParcel,
   useCrops,
   useDeleteParcel,
+  heatmapKeys,
+  useHeatmap,
+  useParcelRisk,
   useParcelQueryClient,
   useParcels,
   useUpdateParcel,
@@ -36,6 +43,83 @@ const PARCEL_PATH_OPTIONS = {
   color: '#2E7D32',
   fillColor: '#C5E1A5',
   fillOpacity: 0.55,
+}
+
+const RISK_LEVEL_LABELS: Record<RiskLevel, string> = {
+  low: 'Low risk',
+  medium: 'Moderate risk',
+  high: 'High risk',
+  not_modelled: 'No weather model',
+}
+
+const RISK_MARKER_COLORS: Record<
+  RiskLevel,
+  { color: string; fillColor: string; fillOpacity: number; weight: number }
+> = {
+  low: { color: '#388e4c', fillColor: '#8fc99b', fillOpacity: 0.9, weight: 2 },
+  medium: { color: '#b18a12', fillColor: '#f0d76e', fillOpacity: 0.9, weight: 2 },
+  high: { color: '#9e3f36', fillColor: '#c76a5f', fillOpacity: 0.9, weight: 2 },
+  not_modelled: { color: '#7c887d', fillColor: '#c8cec8', fillOpacity: 0.9, weight: 2 },
+}
+
+const RISK_MARKER_RADIUS = 10
+
+function getHeatmapErrorMessage(error: unknown): string {
+  if (error instanceof ApiError && error.status === 501) {
+    return 'Weather risk data is not available yet.'
+  }
+  return getErrorMessage(error, 'Unable to load weather risk data. Please try again later.')
+}
+
+function getLiveRiskErrorMessage(error: unknown): string {
+  if (error instanceof ApiError && error.status === 501) {
+    return 'The latest risk explanation is not available yet.'
+  }
+  if (error instanceof ApiError && error.status === 502) {
+    return 'The latest risk explanation is temporarily unavailable.'
+  }
+  return getErrorMessage(error, 'Unable to load the latest risk explanation.')
+}
+
+function formatRiskTime(value: string): string {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime())
+    ? 'an unknown time'
+    : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+}
+
+function HeatmapRiskPopup({ point }: { point: HeatmapPoint }) {
+  const riskQuery = useParcelRisk(point.parcelId)
+  const reason = riskQuery.data?.reason?.trim()
+
+  return (
+    <div className="risk-marker-card">
+      <span className="eyebrow">WEATHER RISK</span>
+      <h2>{point.name}</h2>
+      <p className={`risk-marker-level risk-marker-level-${point.level}`}>
+        <span aria-hidden="true" />
+        {RISK_LEVEL_LABELS[point.level]}
+      </p>
+      <p className="risk-marker-score">
+        Risk score <strong>{point.riskIndex}/100</strong>
+      </p>
+      <div className="risk-marker-reason" role={riskQuery.isError ? 'alert' : 'status'}>
+        <strong>Reason</strong>
+        <p>
+          {reason ||
+            (riskQuery.isPending
+              ? 'Loading the latest weather explanation...'
+              : riskQuery.isError
+                ? getLiveRiskErrorMessage(riskQuery.error)
+                : 'No explanation is available for this field.')}
+        </p>
+      </div>
+      <p className="risk-marker-note">
+        The marker uses the stored assessment from {formatRiskTime(point.generatedAt)}. The reason
+        is from the latest risk check.
+      </p>
+    </div>
+  )
 }
 
 function orientation(first: Position, second: Position, third: Position): number {
@@ -307,6 +391,7 @@ export function MapView() {
   const [selectedParcelPosition, setSelectedParcelPosition] = useState<[number, number] | null>(
     null,
   )
+  const [selectedHeatmapParcelId, setSelectedHeatmapParcelId] = useState<string | null>(null)
   const temporaryLayer = useRef<Layer | null>(null)
   const isCancelClickedRef = useRef(false)
   const pendingEditErrorRef = useRef<string | null>(null)
@@ -315,6 +400,15 @@ export function MapView() {
 
   const { data: parcels = [], isError: parcelsError, error: parcelsQueryError } = useParcels()
   const { data: crops = [], isError: cropsError, error: cropsQueryError } = useCrops()
+  const {
+    data: heatmapPoints = [],
+    isError: heatmapError,
+    error: heatmapQueryError,
+    isPending: heatmapPending,
+  } = useHeatmap()
+  const selectedHeatmapPoint = heatmapPoints.find(
+    ({ parcelId }) => parcelId === selectedHeatmapParcelId,
+  )
 
   const parcelsRef = useRef(parcels)
   const parcelLayersRef = useRef(new Map<string, ParcelLayer>())
@@ -340,6 +434,13 @@ export function MapView() {
   const handleSelectParcel = useCallback((id: string, position: [number, number]) => {
     setSelectedParcelId(id)
     setSelectedParcelPosition(position)
+    setSelectedHeatmapParcelId(null)
+  }, [])
+
+  const handleSelectHeatmapPoint = useCallback((parcelId: string) => {
+    setSelectedParcelId(null)
+    setSelectedParcelPosition(null)
+    setSelectedHeatmapParcelId(parcelId)
   }, [])
 
   const computeCurrentEditError = useCallback((): string | null => {
@@ -431,11 +532,13 @@ export function MapView() {
     setGeometry(null)
     setDrawError(null)
     await queryClient.invalidateQueries({ queryKey: ['parcels'] })
+    await queryClient.invalidateQueries({ queryKey: heatmapKeys.all })
     setEditControlVersion((v) => v + 1)
   })
   const updateParcelMutation = useUpdateParcel(
     async () => {
       await queryClient.invalidateQueries({ queryKey: ['parcels'] })
+      await queryClient.invalidateQueries({ queryKey: heatmapKeys.all })
       setEditControlVersion((version) => version + 1)
     },
     async (error) => {
@@ -452,6 +555,7 @@ export function MapView() {
       currentParcels.filter(({ id }) => id !== deletedParcelId),
     )
     await queryClient.invalidateQueries({ queryKey: ['parcels'] })
+    await queryClient.invalidateQueries({ queryKey: heatmapKeys.all })
   })
 
   const updateParcelMutationRef = useRef(updateParcelMutation)
@@ -644,6 +748,17 @@ export function MapView() {
               }}
             />
           </FeatureGroup>
+          {heatmapPoints.map((point) => (
+            <CircleMarker
+              key={point.parcelId}
+              center={[point.latitude, point.longitude]}
+              radius={RISK_MARKER_RADIUS}
+              pathOptions={RISK_MARKER_COLORS[point.level]}
+              eventHandlers={{
+                click: () => handleSelectHeatmapPoint(point.parcelId),
+              }}
+            />
+          ))}
           {selectedParcelId && selectedParcelPosition && (
             <Popup
               position={selectedParcelPosition}
@@ -717,7 +832,37 @@ export function MapView() {
               })()}
             </Popup>
           )}
+          {selectedHeatmapPoint && (
+            <Popup
+              position={[selectedHeatmapPoint.latitude, selectedHeatmapPoint.longitude]}
+              className="parcel-popup risk-map-popup"
+              eventHandlers={{
+                remove: () => setSelectedHeatmapParcelId(null),
+              }}
+            >
+              <HeatmapRiskPopup point={selectedHeatmapPoint} />
+            </Popup>
+          )}
         </MapContainer>
+
+        <div className="risk-map-legend" aria-label="Stored weather risk marker levels">
+          {(['high', 'medium', 'low', 'not_modelled'] as const).map((level) => (
+            <span className="risk-map-legend-item" key={level}>
+              <span
+                className="risk-map-legend-dot"
+                style={{ backgroundColor: RISK_MARKER_COLORS[level].fillColor }}
+                aria-hidden="true"
+              />
+              {RISK_LEVEL_LABELS[level]}
+            </span>
+          ))}
+        </div>
+
+        {heatmapPending && (
+          <p className="risk-map-status" role="status">
+            Loading weather risk data...
+          </p>
+        )}
 
         <button
           className={`delete-mode-toggle${deleteMode ? ' delete-mode-active' : ''}`}
@@ -729,6 +874,7 @@ export function MapView() {
             setDeleteMode((active) => !active)
             setSelectedParcelId(null)
             setSelectedParcelPosition(null)
+            setSelectedHeatmapParcelId(null)
             deleteParcelMutation.reset()
           }}
         >
@@ -797,6 +943,12 @@ export function MapView() {
       {parcelsError && (
         <p className="feedback-message feedback-error" role="alert">
           {getErrorMessage(parcelsQueryError, 'Unable to load parcels. Please try again.')}
+        </p>
+      )}
+
+      {heatmapError && (
+        <p className="feedback-message feedback-error" role="alert">
+          {getHeatmapErrorMessage(heatmapQueryError)}
         </p>
       )}
 

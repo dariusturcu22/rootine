@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { deleteParcel, type Crop } from '../../../lib/apiClient'
+import { deleteParcel, type Crop, type HeatmapPoint } from '../../../lib/apiClient'
 import { server } from '../../../test/msw/server'
 import { MapView } from './MapView'
 
@@ -48,6 +48,13 @@ type PolygonMockProps = {
   }
 }
 
+type CircleMarkerMockProps = {
+  center: [number, number]
+  radius: number
+  pathOptions: { color: string; fillColor: string }
+  eventHandlers?: { click: () => void }
+}
+
 const editControlProps = vi.fn<(props: EditControlMockProps) => void>()
 const registeredMapEvents: Array<{
   zoomend: (event: { target: { getZoom: () => number } }) => void
@@ -86,6 +93,17 @@ vi.mock('react-leaflet', () => ({
     >
       {children}
     </div>
+  ),
+  CircleMarker: ({ center, radius, pathOptions, eventHandlers }: CircleMarkerMockProps) => (
+    <button
+      data-testid="risk-marker"
+      data-center={center.join(',')}
+      data-color={pathOptions.color}
+      data-fill-color={pathOptions.fillColor}
+      data-radius={radius}
+      onClick={eventHandlers?.click}
+      type="button"
+    />
   ),
   Popup: ({ children }: { children?: ReactNode }) => (
     <div data-testid="parcel-popup">{children}</div>
@@ -239,42 +257,143 @@ describe('MapView', () => {
       )
     })
   })
+})
 
-  describe('Map crop options', () => {
-    it('renders all crops from the crops endpoint response', async () => {
-      const availableCrops = Array.from({ length: 14 }, (_, cropIndex): Crop => ({
-        crop: `crop-${cropIndex + 1}`,
-        diagnosisSupported: true,
-        weatherSupported: false,
-        supportLevel: 'lab_only',
-        weatherRules: [],
-        classes: [`class-${cropIndex + 1}`],
-      }))
-      server.use(http.get('*/api/crops', () => HttpResponse.json(availableCrops)))
+describe('MapView risk heatmap', () => {
+  it('renders risk markers at heatmap coordinates with colors for each risk level', async () => {
+    const heatmapPoints: HeatmapPoint[] = [
+      {
+        parcelId: '3b241101-e2bb-4255-8caf-4136c566a962',
+        name: 'North field',
+        crop: 'potato',
+        latitude: 46.775,
+        longitude: 23.595,
+        level: 'low',
+        riskIndex: 12,
+        generatedAt: '2026-11-01T06:00:00Z',
+      },
+      {
+        parcelId: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+        name: 'South field',
+        crop: 'tomato',
+        latitude: 46.505,
+        longitude: 24.105,
+        level: 'medium',
+        riskIndex: 42,
+        generatedAt: '2026-11-01T06:00:00Z',
+      },
+      {
+        parcelId: '9a1c7f52-6b3e-4c1a-9d0e-1f2a3b4c5d6e',
+        name: 'East field',
+        crop: 'potato',
+        latitude: 45.25,
+        longitude: 25.75,
+        level: 'high',
+        riskIndex: 81,
+        generatedAt: '2026-11-01T06:00:00Z',
+      },
+    ]
+    server.use(http.get('*/api/risk/heatmap', () => HttpResponse.json(heatmapPoints)))
+    renderMapView()
 
-      renderMapView()
-
-      const onCreated = editControlProps.mock.lastCall?.[0].onCreated
-      if (!onCreated) {
-        throw new Error('Expected EditControl to receive an onCreated handler')
-      }
-
-      onCreated({
-        layer: {
-          getLatLngs: () => [
-            [
-              { lat: 45, lng: 25 },
-              { lat: 45, lng: 25.1 },
-              { lat: 45.1, lng: 25 },
-            ],
-          ],
-        },
-      } as DrawEvents.Created)
-
-      await screen.findByRole('option', { name: 'crop-14' })
-      const cropOptions = screen.getAllByRole('option')
-
-      expect(cropOptions).toHaveLength(availableCrops.length + 1)
+    await waitFor(() => {
+      expect(screen.getAllByTestId('risk-marker')).toHaveLength(heatmapPoints.length)
     })
+
+    expect(screen.getAllByTestId('risk-marker').map((marker) => marker.dataset.center)).toEqual([
+      '46.775,23.595',
+      '46.505,24.105',
+      '45.25,25.75',
+    ])
+    expect(screen.getAllByTestId('risk-marker').map((marker) => marker.dataset.fillColor)).toEqual([
+      '#8fc99b',
+      '#f0d76e',
+      '#c76a5f',
+    ])
+  })
+
+  it('loads and displays the selected parcel risk reason when a heatmap marker is clicked', async () => {
+    server.use(
+      http.get('*/api/risk/heatmap', () =>
+        HttpResponse.json([
+          {
+            parcelId: '3b241101-e2bb-4255-8caf-4136c566a962',
+            name: 'North field',
+            crop: 'potato',
+            latitude: 46.775,
+            longitude: 23.595,
+            level: 'low',
+            riskIndex: 12,
+            generatedAt: '2026-11-01T06:00:00Z',
+          },
+        ]),
+      ),
+    )
+    renderMapView()
+
+    const markers = await screen.findAllByTestId('risk-marker')
+    await userEvent.click(markers[0]!)
+
+    expect(
+      await screen.findByText(
+        'Mock response: fixed medium risk, real weather rules are not implemented yet.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByTestId('parcel-popup')).toHaveTextContent('North field')
+    expect(screen.getByTestId('parcel-popup')).toHaveTextContent('Low risk')
+    expect(screen.getByTestId('parcel-popup')).toHaveTextContent('12/100')
+    expect(screen.getByText(/reason is from the latest risk check/i)).toBeInTheDocument()
+  })
+
+  it('shows a friendly message when the heatmap endpoint is not available', async () => {
+    server.use(
+      http.get('*/api/risk/heatmap', () =>
+        HttpResponse.json(
+          { type: 'about:blank', title: 'Not Implemented', status: 501 },
+          { status: 501 },
+        ),
+      ),
+    )
+    renderMapView()
+
+    expect(await screen.findByText('Weather risk data is not available yet.')).toBeInTheDocument()
+  })
+})
+
+describe('Map crop options', () => {
+  it('renders all crops from the crops endpoint response', async () => {
+    const availableCrops = Array.from({ length: 14 }, (_, cropIndex): Crop => ({
+      crop: `crop-${cropIndex + 1}`,
+      diagnosisSupported: true,
+      weatherSupported: false,
+      supportLevel: 'lab_only',
+      weatherRules: [],
+      classes: [`class-${cropIndex + 1}`],
+    }))
+    server.use(http.get('*/api/crops', () => HttpResponse.json(availableCrops)))
+
+    renderMapView()
+
+    const onCreated = editControlProps.mock.lastCall?.[0].onCreated
+    if (!onCreated) {
+      throw new Error('Expected EditControl to receive an onCreated handler')
+    }
+
+    onCreated({
+      layer: {
+        getLatLngs: () => [
+          [
+            { lat: 45, lng: 25 },
+            { lat: 45, lng: 25.1 },
+            { lat: 45.1, lng: 25 },
+          ],
+        ],
+      },
+    } as DrawEvents.Created)
+
+    await screen.findByRole('option', { name: 'crop-14' })
+    const cropOptions = screen.getAllByRole('option')
+
+    expect(cropOptions).toHaveLength(availableCrops.length + 1)
   })
 })
