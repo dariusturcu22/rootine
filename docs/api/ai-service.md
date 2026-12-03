@@ -4,7 +4,7 @@ First draft. Only the backend calls this service. It is not reachable from the b
 
 Base URL inside Docker: `http://ai-service:8000`. Locally: `http://localhost:8000`.
 
-With `AI_MOCK=true` the service runs in **mock mode** and returns the fixed responses shown below. With `AI_MOCK=false` the service loads `models/plant-v1/model.onnx` and **refuses to start** if the file is missing (download it with `python scripts/download_model.py --tag v0.3.0`). It also refuses to start if the model does not have one output per row of `labels.csv` (38). The 13-class `v0.1.0-demo1` model does not match; the 38-class model is in the `v0.3.0` release, which is the one to download.
+With `AI_MOCK=true` the service runs in **mock mode** and returns the fixed responses shown below. With `AI_MOCK=false` the service loads `models/plant-v1/model.onnx` and **refuses to start** if the file is missing (download it with `python scripts/download_model.py --tag v0.3.1`). It also refuses to start if the model does not have one output per row of `labels.csv` (38). The 13-class `v0.1.0-demo1` model does not match; the 38-class model is in the `v0.3.1` release, which is the one to download.
 
 ## GET /health
 
