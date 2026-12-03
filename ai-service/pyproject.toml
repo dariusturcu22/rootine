@@ -13,6 +13,7 @@ select = ["E", "F", "I", "UP", "B", "N", "ANN", "T20", "ERA001", "C901", "PLR200
 "app/weather/rules/hutton.py" = ["PLR2004"]
 "app/weather/rules/tomcast.py" = ["C901", "ERA001", "PLR2004"]
 "scripts/download_model.py" = ["T20"]
+"tests/test_clean_field_data.py" = ["PLR2004"]
 "tests/test_crops.py" = ["PLR2004"]
 "tests/test_eval_field.py" = ["PLR2004"]
 "tests/test_health.py" = ["PLR2004"]
