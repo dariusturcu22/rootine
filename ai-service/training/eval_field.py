@@ -24,6 +24,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
 from sklearn.metrics import accuracy_score, f1_score
 
@@ -47,6 +48,7 @@ CONFUSIONS_PER_CROP = 3
 WORST_CLASS_COUNT = 8
 PERCENT = 100.0
 DECIMALS = 4
+BIN_COUNT = 15
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 log = logging.getLogger("eval_field")
@@ -70,6 +72,16 @@ def wrong_crop_for(crop: str, crops: list[str]) -> str:
 def diagnosable_crops(labels: list[Label]) -> list[str]:
     classes_per_crop = pd.Series([label.crop for label in labels]).value_counts()
     return sorted(classes_per_crop[classes_per_crop >= MIN_CLASSES_FOR_DIAGNOSIS].index)
+
+
+def filter_source(manifest: pd.DataFrame, source: str | None) -> pd.DataFrame:
+    """Keep only the photos of one source (None keeps all). Used for leave-one-source-out."""
+    if source is None:
+        return manifest
+    kept = manifest[manifest["source"] == source].reset_index(drop=True)
+    if kept.empty:
+        raise SystemExit(f"no photos of source {source!r} in the manifest")
+    return kept
 
 
 def classify_photos(
@@ -154,6 +166,19 @@ def per_class_f1(results: pd.DataFrame, label_column: str) -> pd.DataFrame:
     return table.sort_values(["f1", "photos"]).reset_index(drop=True)
 
 
+def expected_calibration_error(confidence: np.ndarray, correct: np.ndarray) -> float:
+    """Weighted gap between how sure the model says it is and how often it is right."""
+    edges = np.linspace(0.0, 1.0, BIN_COUNT + 1)
+    bins = np.clip(np.digitize(confidence, edges[1:-1]), 0, BIN_COUNT - 1)
+    error = 0.0
+    for bin_index in range(BIN_COUNT):
+        in_bin = bins == bin_index
+        if in_bin.any():
+            gap = abs(confidence[in_bin].mean() - correct[in_bin].mean())
+            error += in_bin.mean() * gap
+    return float(error)
+
+
 def rate(mask: pd.Series) -> float | None:
     """Share of True values, or None when there are no photos at all."""
     return round(float(mask.mean()), DECIMALS) if len(mask) else None
@@ -164,6 +189,10 @@ def confidence_report(results: pd.DataFrame) -> dict[str, Any]:
     correct = results["true_label"] == results["given_label"]
     confident = results["given_status"] == "confident"
     return {
+        "calibration_error": round(
+            expected_calibration_error(results["given_probability"].to_numpy(), correct.to_numpy()),
+            DECIMALS,
+        ),
         "confident_share": rate(confident),
         "accuracy_when_confident": rate(correct[confident]),
         "accuracy_when_unsure": rate(correct[~confident]),
@@ -257,6 +286,8 @@ def render_report(metrics: dict[str, Any]) -> str:
         "(false alarms).",
         f"- Wrong crop passed, `crop_check` said mismatch: "
         f"{percent(check['wrong_crop_detection_rate'])} (detected).",
+        f"- Calibration error (crop given): {percent(confidence['calibration_error'])}. Lower is "
+        "better; 0 means the stated confidence matches how often the model is right.",
         f"- Status `confident` for {percent(confidence['confident_share'])} of the photos. "
         f"Accuracy when confident: {percent_or_dash(confidence['accuracy_when_confident'])}.",
         "",
@@ -304,15 +335,17 @@ def main() -> None:
     parser.add_argument("--model-file", type=Path, default=MODEL_DIR / "model.onnx")
     parser.add_argument("--metadata", type=Path, default=MODEL_DIR / "metadata.json")
     parser.add_argument("--manifest", type=Path, default=TEST_MANIFEST)
+    parser.add_argument("--source", default=None, help="only photos of this source, e.g. gvlid")
     parser.add_argument("--output-dir", type=Path, default=None)
     args = parser.parse_args()
 
     classifier, metadata, labels = load_production_classifier(args.model_file, args.metadata)
-    manifest = pd.read_csv(args.manifest)
+    manifest = filter_source(pd.read_csv(args.manifest), args.source)
     log.info("evaluating %s on %d photos", args.label, len(manifest))
     results = classify_photos(classifier, metadata, manifest, labels)
     metrics = build_metrics(results, args.label, args.manifest.name)
-    output_dir = args.output_dir or MODEL_DIR / f"outputs_field_{args.label}"
+    suffix = f"_{args.source}" if args.source else ""
+    output_dir = args.output_dir or MODEL_DIR / f"outputs_field_{args.label}{suffix}"
     write_outputs(results, metrics, output_dir)
     log.info("wrote %s\n\n%s", output_dir, render_report(metrics))
 
