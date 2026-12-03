@@ -47,11 +47,10 @@ On Windows PowerShell:
 Copy-Item .env.example .env
 ```
 
-The example leaves `JWT_SECRET` blank and disables demo-token mode. Before starting the backend or
-Docker Compose, generate a local secret with `openssl rand -base64 48` and put it in `.env`.
-For a local demo only, set both `DEMO_TOKEN_ENABLED=true` and `VITE_DEMO_MODE=true` in `.env`.
-The demo endpoint issues a token for a shared user without credentials; do not enable it outside
-local development.
+The example leaves `JWT_SECRET` blank and disables the optional backend demo-token endpoint. Before
+starting the backend or Docker Compose, generate a local secret with `openssl rand -base64 48` and
+put it in `.env`. The frontend uses email/password registration and login. `DEMO_TOKEN_ENABLED=true`
+is only for manual local API demos; the frontend does not use the demo account.
 
 ## Run everything with Docker
 
@@ -120,14 +119,16 @@ Run (http://localhost:5173, `/api` is proxied to http://localhost:8080 with the 
 npm run dev
 ```
 
-For a live local-backend demo, create `frontend/.env.local` with:
+For local development against the live backend, create `frontend/.env.local` with:
 
 ```dotenv
-VITE_DEMO_MODE=true
 VITE_USE_MSW=false
 ```
 
-The backend must have `DEMO_TOKEN_ENABLED=true`. The frontend then requests a demo JWT at startup and sends it with API calls. MSW is disabled by default for development, so parcel requests use the live backend. Set `VITE_USE_MSW=true` only when you explicitly want mock responses. For Docker Compose, set `VITE_DEMO_MODE=true` and `DEMO_TOKEN_ENABLED=true` in the root `.env`, then rebuild the `web` service. Do not enable demo-token mode outside a local demo.
+Create an account or sign in with email and password; the frontend sends the access token with
+protected API calls. The token is stored in memory only, so refreshing the page requires signing in
+again. MSW is disabled by default for development; set `VITE_USE_MSW=true` only when you explicitly
+want mock responses. Docker Compose uses the same email/password flow.
 
 Test, lint, typecheck, build, format:
 
