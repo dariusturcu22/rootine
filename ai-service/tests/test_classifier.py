@@ -112,6 +112,17 @@ def test_confidence_threshold_from_metadata_overrides_the_default():
     assert result.status == "confident"
 
 
+def test_crop_match_threshold_from_metadata_overrides_the_default():
+    # flat logits: each of the 38 classes has 1/38 of the probability, tomato has 10 classes
+    flat = [0.0] * CLASS_COUNT
+    default_result = build_classifier(flat).predict(blank_tensor(), "tomato")
+    relaxed = {**METADATA, "crop_match_threshold": 0.2}
+    relaxed_result = build_classifier(flat, relaxed).predict(blank_tensor(), "tomato")
+
+    assert default_result.crop_check == "mismatch"
+    assert relaxed_result.crop_check == "ok"
+
+
 def test_without_crop_uses_the_crop_of_the_best_class():
     classifier = build_classifier(logits_favouring(POTATO_EARLY_BLIGHT))
 
