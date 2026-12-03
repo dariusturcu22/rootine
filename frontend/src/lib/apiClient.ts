@@ -16,10 +16,6 @@ export type RegisterRequest = components['schemas']['RegisterRequest']
 export type LoginRequest = components['schemas']['LoginRequest']
 export type User = RequiredSchema<'UserResponse'>
 
-export function getDemoToken(): Promise<LoginResponse> {
-  return apiFetch<LoginResponse>('/auth/demo-token', { method: 'POST' })
-}
-
 export function register(request: RegisterRequest): Promise<User> {
   return apiFetch<User>('/auth/register', {
     method: 'POST',
@@ -90,7 +86,7 @@ async function getApiErrorMessage(response: Response): Promise<string> {
 
 export const SESSION_EXPIRED_EVENT = 'rootine:session-expired'
 
-const publicAuthPaths = new Set(['/auth/register', '/auth/login', '/auth/demo-token'])
+const publicAuthPaths = new Set(['/auth/register', '/auth/login'])
 
 function handleUnauthorized(path: string): void {
   if (publicAuthPaths.has(path)) {
