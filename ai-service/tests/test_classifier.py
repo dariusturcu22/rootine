@@ -21,11 +21,12 @@ from tests.fakes import (
     TOMATO_EARLY_BLIGHT,
     FakeSession,
     logits_favouring,
+    uncalibrated,
 )
 
 LABELS = load_labels(MODEL_DIR / "labels.csv")
 CROPS = load_crops(MODEL_DIR / "crops.json")
-METADATA = load_metadata(MODEL_DIR / "metadata.json")
+METADATA = uncalibrated(load_metadata(MODEL_DIR / "metadata.json"))
 INPUT_SIZE = METADATA["input_size"]
 TOP_PREDICTION_COUNT = 3
 POTATO_CLASS_COUNT = 3
@@ -110,6 +111,17 @@ def test_confidence_threshold_from_metadata_overrides_the_default():
     result = classifier.predict(blank_tensor(), "potato")
 
     assert result.status == "confident"
+
+
+def test_crop_match_threshold_from_metadata_overrides_the_default():
+    # flat logits: each of the 38 classes has 1/38 of the probability, tomato has 10 classes
+    flat = [0.0] * CLASS_COUNT
+    default_result = build_classifier(flat).predict(blank_tensor(), "tomato")
+    relaxed = {**METADATA, "crop_match_threshold": 0.2}
+    relaxed_result = build_classifier(flat, relaxed).predict(blank_tensor(), "tomato")
+
+    assert default_result.crop_check == "mismatch"
+    assert relaxed_result.crop_check == "ok"
 
 
 def test_without_crop_uses_the_crop_of_the_best_class():

@@ -16,6 +16,13 @@ POTATO_EARLY_BLIGHT = CLASS_ID_BY_LABEL["potato_early_blight"]
 POTATO_LATE_BLIGHT = CLASS_ID_BY_LABEL["potato_late_blight"]
 TOMATO_EARLY_BLIGHT = CLASS_ID_BY_LABEL["tomato_early_blight"]
 STRONG_LOGIT = 8.0
+CALIBRATION_KEYS = ("crop_match_threshold", "confidence_threshold")
+
+
+def uncalibrated(metadata: dict) -> dict:
+    """Metadata without the calibration of the served model, for tests of the classifier logic."""
+    plain = {key: value for key, value in metadata.items() if key not in CALIBRATION_KEYS}
+    return {**plain, "temperature": 1.0}
 
 
 @dataclass(frozen=True)

@@ -116,7 +116,9 @@ class Classifier:
         self._confidence_threshold = metadata.get(
             "confidence_threshold", settings.default_confidence_threshold
         )
-        self._crop_match_threshold = settings.crop_match_threshold
+        self._crop_match_threshold = metadata.get(
+            "crop_match_threshold", settings.crop_match_threshold
+        )
         self._check_output_size()
 
     def has_classes_for(self, crop: str) -> bool:

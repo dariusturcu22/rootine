@@ -4,7 +4,7 @@ First draft. Only the backend calls this service. It is not reachable from the b
 
 Base URL inside Docker: `http://ai-service:8000`. Locally: `http://localhost:8000`.
 
-With `AI_MOCK=true` the service runs in **mock mode** and returns the fixed responses shown below. With `AI_MOCK=false` the service loads `models/plant-v1/model.onnx` and **refuses to start** if the file is missing (download it with `python scripts/download_model.py --tag v0.2.0-demo2`). It also refuses to start if the model does not have one output per row of `labels.csv` (38). The 13-class `v0.1.0-demo1` model does not match; the 38-class model is in the `v0.2.0-demo2` release, which is the one to download.
+With `AI_MOCK=true` the service runs in **mock mode** and returns the fixed responses shown below. With `AI_MOCK=false` the service loads `models/plant-v1/model.onnx` and **refuses to start** if the file is missing (download it with `python scripts/download_model.py --tag v0.3.0`). It also refuses to start if the model does not have one output per row of `labels.csv` (38). The 13-class `v0.1.0-demo1` model does not match; the 38-class model is in the `v0.3.0` release, which is the one to download.
 
 ## GET /health
 
@@ -79,7 +79,7 @@ How the answer is built:
 - The model returns one score for each of the 38 classes. Score number `i` belongs to the row with `class_id` = `i` in `labels.csv`. At startup the service refuses to run a model whose number of outputs is not the number of rows in `labels.csv` (for example the 13-class Demo 1 model).
 - With `crop`, only the classes of that crop can win: the probabilities are recomputed over that crop's classes only.
 - Without `crop`, all 38 classes can win, so `crop` in the answer can also be a crop that is not enabled (for example `blueberry`). `support_level` is then `not_supported`.
-- `crop_check` is `mismatch` when the classes of the requested crop together get less than 0.5 of the probability before masking (the photo does not look like that crop). It does not change `status`. Without `crop`, `crop_check` is `ok`.
+- `crop_check` is `mismatch` when the classes of the requested crop together get less than `crop_match_threshold` from `metadata.json` (0.5 when that key is missing) of the probability before masking, after the temperature is applied (the photo does not look like that crop). It does not change `status`. Without `crop`, `crop_check` is `ok`.
 - `status` is `unsure` when the best probability is below `confidence_threshold` from `metadata.json`, or below 0.60 when that key is missing.
 - `invalid_image` is returned for a file that is not a readable image, a file larger than 10 MB, and an image with too many pixels (decompression bomb). The EXIF orientation of a photo is applied before resizing.
 - A crop that is unknown, disabled, or without diagnosis support gives `crop_not_supported` before any inference. This includes the five single-class crops (`blueberry`, `orange`, `raspberry`, `soybean`, `squash`).
