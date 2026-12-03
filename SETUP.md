@@ -96,7 +96,7 @@ docker compose down -v
 
 `.env.example` starts the AI service in mock mode (`AI_MOCK=true`). To get real diagnoses:
 
-1. Download the model (it is not in Git): `cd ai-service` then `python scripts/download_model.py --tag v0.1.0-demo1`. The file lands in `ai-service/models/plant-v1/model.onnx`, which compose mounts read-only into the container.
+1. Download the model (it is not in Git): `cd ai-service` then `python scripts/download_model.py --tag v0.2.0-demo2`. The file lands in `ai-service/models/plant-v1/model.onnx`, which compose mounts read-only into the container.
 2. Set `AI_MOCK=false` in your `.env`.
 3. Restart: `docker compose up -d --build`.
 
@@ -261,7 +261,7 @@ ruff format .
 Download a trained model from a GitHub Release (not needed for mock mode):
 
 ```bash
-python scripts/download_model.py --tag v0.1.0-demo1
+python scripts/download_model.py --tag v0.2.0-demo2
 ```
 
 Training dependencies (torch and others) are separate and are not needed to run or test the service:

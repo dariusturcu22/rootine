@@ -1,7 +1,7 @@
 """Download model.onnx from a GitHub Release into models/plant-v1/.
 
 Example:
-    python scripts/download_model.py --tag v0.1.0-demo1
+    python scripts/download_model.py --tag v0.2.0-demo2
 """
 
 import argparse
@@ -28,7 +28,7 @@ def download(repo: str, tag: str, dest: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tag", required=True, help="GitHub Release tag, e.g. v0.1.0-demo1")
+    parser.add_argument("--tag", required=True, help="GitHub Release tag, e.g. v0.2.0-demo2")
     parser.add_argument("--repo", default=DEFAULT_REPO, help="owner/name of the repository")
     parser.add_argument("--dest", type=Path, default=DEFAULT_DEST)
     args = parser.parse_args()

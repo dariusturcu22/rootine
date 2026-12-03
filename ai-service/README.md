@@ -26,7 +26,7 @@ data/            gitignored
 
 ## Class names
 
-`models/plant-v1/labels.csv` has the 13 tomato and potato classes. Class names come from the folder names of the official [PlantVillage dataset](https://github.com/spMohanty/PlantVillage-Dataset) (`Crop___Disease`). The mapping to our names is: crop and disease in lowercase with underscores. Three disease names are shortened: `Spider_mites Two-spotted_spider_mite` is `spider_mites`, `Tomato_Yellow_Leaf_Curl_Virus` is `yellow_leaf_curl_virus` and `Tomato_mosaic_virus` is `mosaic_virus`. `class_id` is the position in the sorted list of all 38 PlantVillage classes; `demo1_id` is the position among the 13 classes of Demo 1.
+`models/plant-v1/labels.csv` has all 38 PlantVillage classes. Class names come from the folder names of the official [PlantVillage dataset](https://github.com/spMohanty/PlantVillage-Dataset) (`Crop___Disease`). The mapping to our names is: crop and disease in lowercase with underscores. `class_id` is the position in the sorted list of all 38 PlantVillage classes and is also the index of the model output, so the classifier serves the classes in `class_id` order. `demo1_id` is the position among the 13 tomato and potato classes of Demo 1 and is only used to train the 13-class model.
 
 ## Setup, run and test
 
