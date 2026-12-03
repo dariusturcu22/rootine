@@ -7,7 +7,14 @@ function getStreamBadge(status: AlertStreamStatus): string {
   if (status === 'connected') return 'Live'
   if (status === 'connecting') return 'Connecting'
   if (status === 'error') return 'Stream unavailable'
-  return 'Stream disconnected'
+  return 'Reconnecting'
+}
+
+const riskLevelLabels: Record<NonNullable<AlertEvent['level']>, string> = {
+  high: 'High risk',
+  medium: 'Moderate risk',
+  low: 'Low risk',
+  not_modelled: 'Risk unavailable',
 }
 
 function formatAlertTime(generatedAt: string | undefined): string {
@@ -23,22 +30,42 @@ function formatAlertTime(generatedAt: string | undefined): string {
 function AlertItem({ alert }: { alert: AlertEvent }) {
   const parcelName = alert.parcelName?.trim() || 'Unnamed parcel'
   const crop = alert.crop?.trim() || 'Crop unavailable'
-  const riskIndex = typeof alert.riskIndex === 'number' ? `${alert.riskIndex}/100` : 'N/A'
+  const riskLevel = alert.level ?? 'high'
+  const riskScore =
+    typeof alert.riskIndex === 'number' && Number.isFinite(alert.riskIndex) ? alert.riskIndex : null
   const reason = alert.reason?.trim() || 'High risk conditions were detected.'
 
   return (
-    <article className="alerts-feed-item">
-      <div className="alerts-risk-indicator" aria-hidden="true" />
+    <article className={`alerts-feed-item alerts-feed-item-${riskLevel}`}>
       <div className="alerts-feed-content">
         <div className="alerts-feed-heading">
-          <div>
+          <div className="alerts-feed-title">
+            <span className={`alerts-severity-badge alerts-severity-${riskLevel}`}>
+              {riskLevelLabels[riskLevel]}
+            </span>
             <h3>{parcelName}</h3>
             <p>
-              {crop} <span aria-hidden="true">·</span> {riskIndex}
+              <span className="alerts-crop">{crop}</span>
+              <span aria-hidden="true"> · </span>
+              Risk score {riskScore === null ? 'unavailable' : `${riskScore}/100`}
             </p>
           </div>
           <time dateTime={alert.generatedAt}>{formatAlertTime(alert.generatedAt)}</time>
         </div>
+        {riskScore !== null && (
+          <div className="alerts-risk-index">
+            <div
+              className="alerts-risk-index-track"
+              role="progressbar"
+              aria-label="Risk score"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={riskScore}
+            >
+              <span style={{ width: `${Math.min(100, Math.max(0, riskScore))}%` }} />
+            </div>
+          </div>
+        )}
         <p className="alerts-feed-reason">{reason}</p>
       </div>
     </article>
@@ -48,16 +75,20 @@ function AlertItem({ alert }: { alert: AlertEvent }) {
 export function AlertsPage() {
   const { status, alerts, errorMessage } = useAlertStream()
   const streamBadgeClass =
-    status === 'connected' ? 'alerts-live-badge-connected' : 'alerts-live-badge-pending'
+    status === 'connected'
+      ? 'alerts-live-badge-connected'
+      : status === 'error'
+        ? 'alerts-live-badge-error'
+        : 'alerts-live-badge-pending'
 
   return (
     <section className="alerts-page">
       <header className="page-heading alerts-heading">
         <div>
-          <p className="eyebrow">STAY IN THE LOOP</p>
+          <p className="eyebrow">WEATHER-BASED INSIGHTS</p>
           <h1>Alerts</h1>
           <p className="page-description">
-            Important field updates when high disease risk is detected.
+            Live updates when weather conditions raise disease risk in your fields.
           </p>
         </div>
         <span className={`alerts-live-badge ${streamBadgeClass}`} role="status">
@@ -70,6 +101,7 @@ export function AlertsPage() {
         <div className="alerts-panel-heading">
           <div>
             <h2>Recent alerts</h2>
+            <p>High-risk updates arrive here while you are connected.</p>
           </div>
           {alerts.length > 0 && (
             <p>
@@ -79,16 +111,32 @@ export function AlertsPage() {
         </div>
 
         {alerts.length > 0 ? (
-          <div className="alerts-feed" role="region" aria-label="Live risk alerts">
-            {alerts.map((alert, index) => (
-              <AlertItem
-                key={`${alert.parcelId ?? 'parcel'}-${alert.generatedAt ?? index}`}
-                alert={alert}
-              />
-            ))}
+          <div
+            className="alerts-feed-region"
+            role="region"
+            aria-label="Live risk alerts"
+            aria-live="polite"
+            aria-relevant="additions"
+          >
+            <ol className="alerts-feed">
+              {alerts.map((alert, index) => (
+                <li key={`${alert.parcelId ?? 'parcel'}-${alert.generatedAt ?? index}`}>
+                  <AlertItem alert={alert} />
+                </li>
+              ))}
+            </ol>
           </div>
         ) : (
           <div className="alerts-empty-state" role="status">
+            <span
+              className={`alerts-empty-icon${status === 'error' ? ' alerts-empty-icon-error' : ''}`}
+              aria-hidden="true"
+            >
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z" />
+                <path d="M10 21h4" />
+              </svg>
+            </span>
             {status === 'error' ? (
               <>
                 <h3>Alerts could not be loaded</h3>

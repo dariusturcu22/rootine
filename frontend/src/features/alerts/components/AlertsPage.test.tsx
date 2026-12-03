@@ -64,8 +64,14 @@ describe('AlertsPage', () => {
 
     expect(screen.getByText('Live')).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Live risk alerts' })).toBeInTheDocument()
+    expect(screen.getByRole('listitem')).toBeInTheDocument()
+    expect(screen.getByText('High risk')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'North field' })).toBeInTheDocument()
     expect(screen.getByText(/potato/)).toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: 'Risk score' })).toHaveAttribute(
+      'aria-valuenow',
+      '78',
+    )
     expect(screen.getByText(/78\/100/)).toBeInTheDocument()
     expect(screen.getByText('High risk conditions were detected.')).toBeInTheDocument()
   })
