@@ -19,13 +19,13 @@
       "enabled": true,
       "diagnosis_supported": true,
       "support_level": "lab_only",
-      "weather_rules": []
+      "weather_rules": ["gubler_thomas"]
     },
     "corn": {
       "enabled": true,
       "diagnosis_supported": true,
       "support_level": "lab_only",
-      "weather_rules": []
+      "weather_rules": ["foliar_wetness"]
     },
     "grape": {
       "enabled": true,
@@ -46,13 +46,13 @@
       "enabled": true,
       "diagnosis_supported": true,
       "support_level": "lab_only",
-      "weather_rules": []
+      "weather_rules": ["foliar_wetness"]
     },
     "pepper": {
       "enabled": true,
       "diagnosis_supported": true,
       "support_level": "lab_only",
-      "weather_rules": []
+      "weather_rules": ["foliar_wetness"]
     },
     "potato": {
       "enabled": true,
@@ -81,13 +81,13 @@
       "diagnosis_supported": false,
       "reason": "single_class_in_plantvillage",
       "support_level": "not_supported",
-      "weather_rules": []
+      "weather_rules": ["gubler_thomas"]
     },
     "strawberry": {
       "enabled": true,
       "diagnosis_supported": true,
       "support_level": "lab_only",
-      "weather_rules": []
+      "weather_rules": ["foliar_wetness"]
     },
     "tomato": {
       "enabled": true,
