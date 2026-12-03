@@ -1,0 +1,111 @@
+{
+  "name": "lrhigh-f0",
+  "init_weights": "best.pt",
+  "validation": "fold 0",
+  "start": {
+    "epoch": 0,
+    "field_crop_given": {
+      "accuracy": 0.4935,
+      "macro_f1": 0.4027
+    },
+    "field_crop_unknown": {
+      "accuracy": 0.2045,
+      "macro_f1": 0.1585
+    },
+    "lab": {
+      "accuracy": 0.9935,
+      "macro_f1": 0.9918
+    },
+    "healthy_in_field_style": {
+      "accuracy": 0.992,
+      "macro_f1": 0.9899
+    }
+  },
+  "best_epoch": 7,
+  "best": {
+    "field_crop_given": {
+      "accuracy": 0.8701,
+      "macro_f1": 0.7917
+    },
+    "field_crop_unknown": {
+      "accuracy": 0.8214,
+      "macro_f1": 0.7016
+    },
+    "lab": {
+      "accuracy": 0.993,
+      "macro_f1": 0.9896
+    },
+    "healthy_in_field_style": {
+      "accuracy": 0.9935,
+      "macro_f1": 0.995
+    }
+  },
+  "classes": [
+    "Apple___Apple_scab",
+    "Apple___Black_rot",
+    "Apple___Cedar_apple_rust",
+    "Apple___healthy",
+    "Blueberry___healthy",
+    "Cherry_(including_sour)___Powdery_mildew",
+    "Cherry_(including_sour)___healthy",
+    "Corn_(maize)___Cercospora_leaf_spot Gray_leaf_spot",
+    "Corn_(maize)___Common_rust_",
+    "Corn_(maize)___Northern_Leaf_Blight",
+    "Corn_(maize)___healthy",
+    "Grape___Black_rot",
+    "Grape___Esca_(Black_Measles)",
+    "Grape___Leaf_blight_(Isariopsis_Leaf_Spot)",
+    "Grape___healthy",
+    "Orange___Haunglongbing_(Citrus_greening)",
+    "Peach___Bacterial_spot",
+    "Peach___healthy",
+    "Pepper,_bell___Bacterial_spot",
+    "Pepper,_bell___healthy",
+    "Potato___Early_blight",
+    "Potato___Late_blight",
+    "Potato___healthy",
+    "Raspberry___healthy",
+    "Soybean___healthy",
+    "Squash___Powdery_mildew",
+    "Strawberry___Leaf_scorch",
+    "Strawberry___healthy",
+    "Tomato___Bacterial_spot",
+    "Tomato___Early_blight",
+    "Tomato___Late_blight",
+    "Tomato___Leaf_Mold",
+    "Tomato___Septoria_leaf_spot",
+    "Tomato___Spider_mites Two-spotted_spider_mite",
+    "Tomato___Target_Spot",
+    "Tomato___Tomato_Yellow_Leaf_Curl_Virus",
+    "Tomato___Tomato_mosaic_virus",
+    "Tomato___healthy"
+  ],
+  "onnx_sha256": "76cb07344b207cd05b11ccfc82dac366981b94d554705d015b790f9e344303c2",
+  "onnx_max_diff_vs_pytorch": 1.33514404296875e-05,
+  "arguments": {
+    "init_weights": "best.pt",
+    "name": "lrhigh-f0",
+    "lab_splits": "splits_all_38c.csv",
+    "lab_root": "images",
+    "field_manifest": "field_train_manifest.csv",
+    "field_root": "datasets",
+    "val_fold": "0",
+    "holdout_source": "None",
+    "field_fraction": "0.3",
+    "samples_per_epoch": "8000",
+    "lab_val_samples": "2000",
+    "epochs": "8",
+    "patience": "3",
+    "max_minutes": "118.0",
+    "batch_size": "32",
+    "backbone_lr": "0.0003",
+    "head_lr": "0.001",
+    "min_zoom_scale": "0.35",
+    "field_aug_prob": "0.4",
+    "max_lab_drop": "0.05",
+    "num_workers": "2",
+    "device": "cuda",
+    "seed": "42",
+    "output_dir": "lrhigh-f0"
+  }
+}

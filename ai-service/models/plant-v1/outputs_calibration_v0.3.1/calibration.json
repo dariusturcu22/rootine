@@ -1,0 +1,30 @@
+{
+  "temperature": 1.5167,
+  "crop_match_threshold": 0.1,
+  "confidence_threshold": 0.05,
+  "fit_photos": 616,
+  "held_out_photos": 616,
+  "crop_check_on_fit_photos": {
+    "wrong_crops_detected": 0.987,
+    "false_alarms": 0.0162
+  },
+  "held_out_before": {
+    "accuracy": 0.8701,
+    "nll": 0.3753,
+    "ece": 0.0481,
+    "mean_confidence": 0.9183,
+    "right_crop_mass": 0.9216,
+    "wrong_crop_mass": 0.0047
+  },
+  "held_out_after": {
+    "accuracy": 0.8701,
+    "nll": 0.3428,
+    "ece": 0.024,
+    "mean_confidence": 0.8736,
+    "right_crop_mass": 0.903,
+    "wrong_crop_mass": 0.007
+  },
+  "model": "lrhigh-f0",
+  "served_confidence_threshold": 0.6,
+  "served_confidence_threshold_reason": "the fitted value marks every answer confident, so the app default is served"
+}

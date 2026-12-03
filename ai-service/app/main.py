@@ -19,7 +19,7 @@ from app.weather.open_meteo_client import OpenMeteoClient
 
 logger = logging.getLogger("rootine.ai-service")
 
-MODEL_RELEASE_TAG = "v0.3.0"
+MODEL_RELEASE_TAG = "v0.3.1"
 
 
 def load_classifier(

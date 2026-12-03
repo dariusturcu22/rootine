@@ -8,7 +8,7 @@ from app.main import create_app
 def test_startup_without_model_fails_when_mock_is_off(model_dir_without_model):
     settings = Settings(ai_mock=False, model_dir=model_dir_without_model)
 
-    with pytest.raises(RuntimeError, match="download_model.py --tag v0.3.0"):
+    with pytest.raises(RuntimeError, match="download_model.py --tag v0.3.1"):
         with TestClient(create_app(settings)):
             pass
 
