@@ -4,6 +4,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
+from PIL import Image
 
 TRAINING_DIR = Path(__file__).resolve().parents[1] / "training"
 spec = importlib.util.spec_from_file_location(
@@ -298,3 +299,117 @@ def test_missing_keys_do_not_group_photos():
     hashes = [0x0123456789ABCDEF, 0xFEDCBA9876543210, 0x1111111111111111]
     groups = prep.group_near_duplicates(hashes, 3, keys=[None, float("nan"), np.nan])
     assert len(set(groups)) == 3
+
+
+def write_image(path: Path, size: tuple[int, int], color: tuple[int, int, int]) -> None:
+    Image.new("RGB", size, color).save(path)
+
+
+def test_quality_filter_drops_stock_photos_drawings_and_tiny_images(tmp_path, monkeypatch):
+    names = {
+        "leaf.png": ((300, 300), (40, 120, 40)),
+        "stock.png": ((300, 300), (255, 255, 255)),
+        "drawing.png": ((300, 300), (128, 128, 128)),
+        "tiny.png": ((100, 100), (40, 120, 40)),
+    }
+    for name, (size, color) in names.items():
+        write_image(tmp_path / name, size, color)
+    monkeypatch.setattr(prep, "DATASETS", tmp_path)
+    monkeypatch.setattr(prep, "dhash_value", lambda image: 0)
+    images = pd.DataFrame({"path": list(names), "class_id": 1, "crop": "x", "source": "s"})
+    kept, excluded = prep.add_features(images)
+    assert kept["path"].tolist() == ["leaf.png"]
+    reasons = dict(zip(excluded["path"], excluded["reason"], strict=True))
+    assert reasons == {
+        "stock.png": "white_background",
+        "drawing.png": "grayscale",
+        "tiny.png": "too_small",
+    }
+
+
+def test_quality_filter_keeps_a_photo_with_a_little_white():
+    features = pd.DataFrame(
+        {"white_share": [0.1, 0.39, 0.41], "saturation": [0.5] * 3, "shortest_side": [500] * 3}
+    )
+    assert prep.quality_reason(features).tolist() == ["", "", "white_background"]
+
+
+def test_unreadable_files_are_reported(tmp_path, monkeypatch):
+    (tmp_path / "broken.jpg").write_bytes(b"not an image")
+    monkeypatch.setattr(prep, "DATASETS", tmp_path)
+    monkeypatch.setattr(prep, "dhash_value", lambda image: 0)
+    images = pd.DataFrame({"path": ["broken.jpg"], "class_id": 1, "crop": "x", "source": "s"})
+    kept, excluded = prep.add_features(images)
+    assert kept.empty
+    assert excluded["reason"].tolist() == ["unreadable"]
+
+
+def test_a_photo_filed_under_two_classes_is_dropped_with_its_copy():
+    base = 0x0123456789ABCDEF
+    images = pd.DataFrame(
+        {
+            "path": ["a.jpg", "b.jpg", "c.jpg", "d.jpg"],
+            "class_id": [1, 2, 3, 3],
+            "dhash": np.array(
+                [base, flip_bits(base, [5]), flip_bits(base, range(0, 30)), 7], dtype=np.uint64
+            ),
+        }
+    )
+    kept, conflicts = prep.remove_conflicting_labels(images, max_distance=4)
+    assert kept["path"].tolist() == ["c.jpg", "d.jpg"]
+    assert conflicts["path"].tolist() == ["a.jpg", "b.jpg"]
+    assert set(conflicts["reason"]) == {"conflicting_label"}
+
+
+def test_copies_under_the_same_class_are_kept():
+    base = 0x0123456789ABCDEF
+    images = pd.DataFrame(
+        {
+            "path": ["a.jpg", "b.jpg"],
+            "class_id": [4, 4],
+            "dhash": np.array([base, flip_bits(base, [5])], dtype=np.uint64),
+        }
+    )
+    kept, conflicts = prep.remove_conflicting_labels(images, max_distance=4)
+    assert len(kept) == 2
+    assert conflicts.empty
+
+
+def test_cleaning_drops_rejected_photos_and_tags_scenes():
+    images = pd.DataFrame({"path": ["a.jpg", "b.jpg", "c.jpg"], "class_id": [1, 1, 2]})
+    cleaning = pd.DataFrame(
+        {
+            "path": ["a.jpg", "b.jpg", "c.jpg"],
+            "reason": ["", "near_duplicate", ""],
+            "cluster": [7, 7, 9],
+        }
+    )
+    kept, dropped = prep.apply_cleaning(images, cleaning)
+    assert kept["path"].tolist() == ["a.jpg", "c.jpg"]
+    assert kept["scene_key"].tolist() == ["scene:7", "scene:9"]
+    assert dropped["reason"].tolist() == ["near_duplicate"]
+
+
+def test_cleaning_refuses_photos_it_never_saw():
+    images = pd.DataFrame({"path": ["new.jpg"], "class_id": [1]})
+    cleaning = pd.DataFrame({"path": ["old.jpg"], "reason": [""], "cluster": [1]})
+    with pytest.raises(SystemExit):
+        prep.apply_cleaning(images, cleaning)
+
+
+def test_a_second_set_of_keys_also_joins_photos_into_one_group():
+    base = 0x0123456789ABCDEF
+    far = flip_bits(base, list(range(0, 30)))
+    groups = prep.group_near_duplicates(
+        [base, far], max_distance=3, keys=[None, None], extra_keys=["scene:1", "scene:1"]
+    )
+    assert groups[0] == groups[1]
+
+
+def test_very_long_member_names_are_shortened_and_stay_distinct():
+    long_a = "repo-master/train/Leaf/" + "a" * 200 + "-one.jpg"
+    long_b = "repo-master/train/Leaf/" + "a" * 200 + "-two.jpg"
+    first, second = fetch.safe_member_path(long_a), fetch.safe_member_path(long_b)
+    assert len(first.name) <= fetch.MAX_NAME_LENGTH
+    assert first.suffix == ".jpg"
+    assert first != second

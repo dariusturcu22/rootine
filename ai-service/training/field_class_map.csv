@@ -1,15 +1,15 @@
 source,source_class,class_id,include,note
 plantdoc,Apple Scab Leaf,0,yes,
 plantdoc,Apple rust leaf,2,yes,
-plantdoc,Apple leaf,3,yes,"PlantDoc ""leaf"" folders are treated as healthy"
+plantdoc,Apple leaf,3,no,"not checked as healthy leaves: fruit, whole trees, other crops and stock photos; larger photos than the diseased folders"
 plantdoc,Blueberry leaf,4,no,single-class crop: no diagnosis
-plantdoc,Cherry leaf,6,yes,PlantDoc has no cherry powdery mildew folder
+plantdoc,Cherry leaf,6,no,"not checked as healthy leaves: fruit, whole trees, other crops and stock photos; larger photos than the diseased folders"
 plantdoc,Corn Gray leaf spot,7,yes,
 plantdoc,Corn rust leaf,8,yes,
 plantdoc,Corn leaf blight,9,yes,assumed northern leaf blight; PlantDoc does not say which blight
-plantdoc,Peach leaf,17,yes,PlantDoc has no peach bacterial spot folder
+plantdoc,Peach leaf,17,no,"not checked as healthy leaves: fruit, whole trees, other crops and stock photos; larger photos than the diseased folders"
 plantdoc,Bell_pepper leaf spot,18,yes,assumed bacterial spot
-plantdoc,Bell_pepper leaf,19,yes,
+plantdoc,Bell_pepper leaf,19,no,"not checked as healthy leaves: fruit, whole trees, other crops and stock photos; larger photos than the diseased folders"
 plantdoc,Potato leaf early blight,20,yes,
 plantdoc,Potato leaf late blight,21,yes,
 plantdoc,Raspberry leaf,23,no,single-class crop: no diagnosis
@@ -21,15 +21,15 @@ plantdoc,Tomato Early blight leaf,29,yes,
 plantdoc,Tomato leaf late blight,30,yes,
 plantdoc,Tomato mold leaf,31,yes,
 plantdoc,Tomato Septoria leaf spot,32,yes,
-plantdoc,Tomato two spotted spider mites leaf,33,yes,only 2 images in PlantDoc
+plantdoc,Tomato two spotted spider mites leaf,33,no,only 2 images in PlantDoc
 plantdoc,Tomato leaf yellow virus,35,yes,assumed yellow leaf curl virus
-plantdoc,Tomato leaf mosaic virus,36,yes,
-plantdoc,Tomato leaf,37,yes,"PlantDoc ""leaf"" folders are treated as healthy"
+plantdoc,Tomato leaf mosaic virus,36,no,"folder holds other crops (geranium, mint) and mixed symptoms"
+plantdoc,Tomato leaf,37,no,"not checked as healthy leaves: fruit, whole trees, other crops and stock photos; larger photos than the diseased folders"
 plantdoc,grape leaf black rot,11,yes,
-plantdoc,grape leaf,14,yes,"PlantDoc ""leaf"" folders are treated as healthy"
+plantdoc,grape leaf,14,no,"not checked as healthy leaves: fruit, whole trees, other crops and stock photos; larger photos than the diseased folders"
 gvlid,Black rot,11,yes,
 gvlid,esca,12,yes,
-gvlid,leaf blight,13,yes,"assumed Isariopsis leaf spot, the grape leaf blight of PlantVillage"
+gvlid,leaf blight,13,no,half of the photos are copies of esca photos and half come from the black rot camera: not a real class
 gvlid,healthy,14,yes,
 potato_field,Healthy,22,yes,
 potato_field,Phytopthora,21,yes,Phytophthora infestans causes late blight
@@ -38,3 +38,38 @@ potato_field,Bacteria,20,no,not in the 38 classes
 potato_field,Nematode,20,no,not in the 38 classes
 potato_field,Pest,20,no,not in the 38 classes
 potato_field,Virus,20,no,not in the 38 classes
+maize_sa,Grey leaf spot,7,yes,
+maize_sa,Northern corn leaf blight,9,yes,
+maize_sa,Common rust,8,yes,
+maize_sa,Healthy,10,yes,expert label: no foliar symptoms
+plantseg,apple black rot,1,yes,leaf photos only: the other photos of this class show fruit
+plantseg,apple rust,2,yes,
+plantseg,apple scab,0,yes,
+plantseg,bell pepper bacterial spot,18,yes,
+plantseg,cherry powdery mildew,5,no,cherry photos not trusted: powdery mildew photos look like other plants and healthy ones are one orchard
+plantseg,corn gray leaf spot,7,yes,
+plantseg,corn northern leaf blight,9,yes,
+plantseg,corn rust,8,yes,
+plantseg,grape black rot,11,yes,
+plantseg,potato early blight,20,yes,
+plantseg,potato late blight,21,yes,
+plantseg,strawberry leaf scorch,26,yes,
+plantseg,tomato bacterial leaf spot,28,yes,
+plantseg,tomato early blight,29,yes,
+plantseg,tomato late blight,30,yes,
+plantseg,tomato leaf mold,31,yes,
+plantseg,tomato mosaic virus,36,yes,
+plantseg,tomato septoria leaf spot,32,yes,
+plantseg,tomato yellow leaf curl virus,35,yes,
+plant_pathology,healthy,3,yes,
+plant_pathology,scab,0,yes,
+plant_pathology,rust,2,yes,
+cherry_kg,healthy,6,no,cherry photos not trusted: powdery mildew photos look like other plants and healthy ones are one orchard
+tomato_pk,Tomato_Early_blight_leaf,29,yes,raw part only; many photos are copies of PlantDoc photos
+tomato_pk,Tomato_Healthy_leaf,37,yes,raw part only; many photos are copies of PlantDoc photos
+tomato_pk,Tomato_Septoria_leaf_spot,32,yes,raw part only; many photos are copies of PlantDoc photos
+tomato_pk,Tomato_leaf_late_blight,30,yes,raw part only; many photos are copies of PlantDoc photos
+tomato_pk,Tomato_leaf_yellow_curl_virus,35,yes,raw part only; many photos are copies of PlantDoc photos
+tomato_pk,Tomato_mold_leaf,31,yes,raw part only; many photos are copies of PlantDoc photos
+plantdoc_curated,pepper_healthy,19,yes,picked by hand: green leaves of the right crop on the plant
+plantdoc_curated,tomato_healthy,37,yes,picked by hand: green leaves of the right crop on the plant
