@@ -8,7 +8,7 @@ from app.config import Settings
 from app.main import create_app
 from app.weather.daily_summary import DailySummary, summarize_days
 from app.weather.open_meteo_client import OpenMeteoClient
-from app.weather.rules import hutton, mills, spotts, tomcast
+from app.weather.rules import foliar_wetness, gubler_thomas, hutton, mills, spotts, tomcast
 from tests.conftest import MODEL_DIR
 
 
@@ -18,16 +18,21 @@ def _make_day(
     hours_rh_ge_90: int = 0,
     wet_hours_count: int = 0,
     mean_wet_temp: float | None = None,
+    total_precip: float = 0.0,
+    max_temp_c: float | None = None,
+    longest_continuous_temp_21_30: int = 0,
 ) -> DailySummary:
     return DailySummary(
         day=date(2026, 6, 1 + day_offset),
         min_temp_c=min_temp_c,
         mean_temp_c=min_temp_c + 5.0,
         hours_rh_ge_90=hours_rh_ge_90,
-        total_precip=0.0,
+        total_precip=total_precip,
         wet_hours_count=wet_hours_count,
         mean_temp_during_wet_hours=mean_wet_temp,
         longest_continuous_wet_run=wet_hours_count,
+        max_temp_c=max_temp_c,
+        longest_continuous_temp_21_30=longest_continuous_temp_21_30,
     )
 
 
@@ -346,3 +351,116 @@ def test_live_risk_endpoint_computes_spotts_with_85_rh_for_grape():
     assert body["crop"] == "grape"
     assert body["level"] == "high"  # 48 hours at 22C and 86% RH is massive excess
     assert [d["model"] for d in body["diseases"]] == ["spotts"]
+
+
+def test_summarize_days_tracks_max_temp_and_mildew_band():
+    times = [f"2026-06-10T{h:02d}:00" for h in range(12)]
+    # 7 continuous hours in [21, 30] followed by a 36 C spike
+    temps = [18.0, 22.0, 24.0, 25.0, 26.0, 27.0, 28.0, 29.0, 36.0, 25.0, 24.0, 19.0]
+    hourly = {
+        "hourly": {
+            "time": times,
+            "temperature_2m": temps,
+            "relative_humidity_2m": [60.0] * 12,
+            "precipitation": [0.0] * 12,
+        }
+    }
+    summaries = summarize_days(hourly)
+    assert len(summaries) == 1
+    assert summaries[0].max_temp_c == 36.0
+    assert summaries[0].longest_continuous_temp_21_30 == 7
+
+
+def test_gubler_thomas_levels_and_heat_penalty():
+    # Cool / <6h optimal -> low
+    low_days = [_make_day(i, max_temp_c=23.0, longest_continuous_temp_21_30=4) for i in range(4)]
+    assert gubler_thomas.assess(low_days).level == "low"
+
+    # 3 consecutive favorable days -> initiates at 60 (medium)
+    med_days = [_make_day(i, max_temp_c=28.0, longest_continuous_temp_21_30=8) for i in range(3)]
+    med_res = gubler_thomas.assess(med_days)
+    assert med_res.level == "medium"
+    assert med_res.risk_index == 60
+
+    # 4 consecutive favorable days -> 80 (high)
+    high_days = [_make_day(i, max_temp_c=28.0, longest_continuous_temp_21_30=8) for i in range(4)]
+    high_res = gubler_thomas.assess(high_days)
+    assert high_res.level == "high"
+    assert high_res.risk_index == 80
+
+    # Extreme heat (>= 35 C) suppresses risk index back down
+    heat_suppressed = high_days + [
+        _make_day(4, max_temp_c=37.0, longest_continuous_temp_21_30=3),
+        _make_day(5, max_temp_c=38.0, longest_continuous_temp_21_30=2),
+    ]
+    suppressed_res = gubler_thomas.assess(heat_suppressed)
+    assert suppressed_res.level == "medium"
+    assert suppressed_res.risk_index == 40
+
+
+def test_foliar_wetness_levels_and_rain_splash():
+    # Cold / dry -> low
+    low_days = [_make_day(0, wet_hours_count=4, mean_wet_temp=8.0)]
+    assert foliar_wetness.assess(low_days).level == "low"
+
+    # 1 strong optimal wet spell (12h at 22 C) -> medium
+    med_days = [_make_day(0, wet_hours_count=12, mean_wet_temp=22.0)]
+    med_res = foliar_wetness.assess(med_days)
+    assert med_res.level == "medium"
+    assert 40 <= med_res.risk_index < 75
+
+    # 2 strong optimal wet spells -> high
+    high_days = [
+        _make_day(0, wet_hours_count=13, mean_wet_temp=21.0),
+        _make_day(1, wet_hours_count=14, mean_wet_temp=23.0),
+    ]
+    high_res = foliar_wetness.assess(high_days)
+    assert high_res.level == "high"
+    assert high_res.risk_index >= 75
+
+    # Rain splash (>= 2mm + >= 4h wetness) elevates moderate day to strong
+    splash_day = _make_day(0, wet_hours_count=6, mean_wet_temp=20.0, total_precip=4.5)
+    assert foliar_wetness.daily_wetness_severity(splash_day) == 2
+
+
+def test_live_risk_endpoint_covers_gubler_thomas_and_foliar_wetness():
+    times = [f"2026-06-{10 + d:02d}T{h:02d}:00" for d in range(4) for h in range(24)]
+    hourly_payload = {
+        "hourly": {
+            "time": times,
+            "temperature_2m": [24.0] * len(times),
+            "relative_humidity_2m": [93.0] * len(times),
+            "precipitation": [0.5] * len(times),
+        }
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=hourly_payload)
+
+    settings = Settings(ai_mock=True, model_dir=MODEL_DIR)
+    app = create_app(settings)
+    with TestClient(app) as client:
+        app.state.mock = False
+        app.state.weather_client = OpenMeteoClient(
+            http=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+            retry_delay=0.0,
+        )
+
+        cherry_res = client.post(
+            "/v1/risk",
+            json={"latitude": 46.77, "longitude": 23.59, "crop": "cherry"},
+        )
+        assert cherry_res.status_code == 200
+        cherry_body = cherry_res.json()
+        assert cherry_body["level"] == "high"
+        assert [d["model"] for d in cherry_body["diseases"]] == ["gubler_thomas"]
+
+        for crop in ("corn", "peach", "pepper", "strawberry"):
+            res = client.post(
+                "/v1/risk",
+                json={"latitude": 46.77, "longitude": 23.59, "crop": crop},
+            )
+            assert res.status_code == 200
+            body = res.json()
+            assert body["level"] == "high"
+            assert {d["model"] for d in body["diseases"]} == {"foliar_wetness"}
