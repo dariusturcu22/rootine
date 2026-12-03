@@ -35,9 +35,9 @@ describe('useAlertStream', () => {
         controller.close()
       },
     })
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(stream, { headers: { 'Content-Type': 'text/event-stream' } }),
-    )
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(stream, { headers: { 'Content-Type': 'text/event-stream' } }))
     useAuthStore.getState().setToken('test-token')
 
     const { result, unmount } = renderHook(() => useAlertStream())
@@ -52,7 +52,8 @@ describe('useAlertStream', () => {
   })
 
   it('shows a friendly message when the alert stream is not implemented', async () => {
-    const technicalDetail = 'This endpoint is published in the API contract but is not implemented yet.'
+    const technicalDetail =
+      'This endpoint is published in the API contract but is not implemented yet.'
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ detail: technicalDetail }), {
         status: 501,
