@@ -64,21 +64,55 @@ def assess(days: list[DailySummary]) -> RuleResult:
       infection model for foliar fungal plant pathogens", Phytopathology 95: 92-100.
     """
     if not days:
-        return RuleResult(level="low", risk_index=0)
+        return RuleResult(
+            level="low",
+            risk_index=0,
+            reason="insufficient weather data to evaluate foliar disease risk",
+        )
 
-    severities = [daily_wetness_severity(day) for day in days]
+    scored = [(daily_wetness_severity(day), day) for day in days]
+    severities = [sev for sev, _ in scored]
     total_severity = sum(severities)
     strong_days = sum(1 for sev in severities if sev >= STRONG_DAY_SEVERITY)
+    active_days = sum(1 for sev in severities if sev > 0)
+    _, peak_day = max(scored, key=lambda item: (item[0], item[1].longest_continuous_wet_run))
+    peak_temp = peak_day.mean_temp_during_wet_hours or 0.0
 
     if strong_days >= HIGH_STRONG_DAYS or total_severity >= HIGH_TOTAL_SEVERITY:
         extra = min(25, max(0, total_severity - 3) * 5)
-        return RuleResult(level="high", risk_index=min(100, 75 + extra))
+        return RuleResult(
+            level="high",
+            risk_index=min(100, 75 + extra),
+            reason=(
+                f"{active_days} favorable wet periods peaking at "
+                f"{peak_day.longest_continuous_wet_run}h continuous wetness at {peak_temp:.0f} °C"
+            ),
+        )
 
     if strong_days >= 1 or total_severity >= MEDIUM_TOTAL_SEVERITY:
         extra = min(34, max(0, total_severity - 1) * 10)
-        return RuleResult(level="medium", risk_index=40 + extra)
+        period_word = "period" if active_days == 1 else "periods"
+        return RuleResult(
+            level="medium",
+            risk_index=40 + extra,
+            reason=(
+                f"{active_days} wet {period_word} favorable for foliar infection "
+                f"(peak {peak_day.longest_continuous_wet_run}h at {peak_temp:.0f} °C)"
+            ),
+        )
 
     if total_severity == 1:
-        return RuleResult(level="low", risk_index=25)
+        return RuleResult(
+            level="low",
+            risk_index=25,
+            reason=(
+                f"1 brief wet period ({peak_day.longest_continuous_wet_run}h at "
+                f"{peak_temp:.0f} °C), below medium risk threshold"
+            ),
+        )
 
-    return RuleResult(level="low", risk_index=5)
+    return RuleResult(
+        level="low",
+        risk_index=5,
+        reason="no sustained leaf-wetness period above infection thresholds",
+    )

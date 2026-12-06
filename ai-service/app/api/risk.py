@@ -19,20 +19,39 @@ LEVEL_PRIORITY: dict[str, int] = {
 
 
 def _format_reason(
-    crop: str, level: RiskLevel, diseases: list[DiseaseRisk], days_count: int
+    crop: str,
+    level: RiskLevel,
+    diseases: list[DiseaseRisk],
+    rule_reasons: dict[str, str],
 ) -> str:
-    """Build a human-readable explanation of the computed weather risk."""
-    if not diseases or days_count == 0:
+    """Build a concise, plain-text explanation of the computed weather risk."""
+    if not diseases:
         return f"Insufficient hourly weather data to evaluate disease risk for {crop}."
 
-    parts = [
-        f"{d.disease.replace('_', ' ')} ({d.model.upper()}): {d.level} ({d.risk_index}/100)"
-        for d in diseases
-    ]
-    summary_str = ", ".join(parts)
-    return (
-        f"Overall {crop} weather risk is {level} over the {days_count}-day window [{summary_str}]."
+    grouped: dict[str, list[DiseaseRisk]] = {}
+    for disease in diseases:
+        grouped.setdefault(disease.model, []).append(disease)
+
+    ordered_groups = sorted(
+        grouped.items(),
+        key=lambda item: (
+            max(LEVEL_PRIORITY.get(d.level, 0) for d in item[1]),
+            max(d.risk_index for d in item[1]),
+        ),
+        reverse=True,
     )
+
+    segments: list[str] = []
+    for model_name, group in ordered_groups:
+        disease_names = ", ".join(d.disease.replace("_", " ") for d in group)
+        detail = rule_reasons.get(model_name)
+        if detail:
+            segments.append(f"{disease_names}: {detail}")
+        else:
+            top = max(group, key=lambda d: d.risk_index)
+            segments.append(f"{disease_names} ({top.level}, {top.risk_index}/100)")
+
+    return f"{level.capitalize()} {crop} risk — {'; '.join(segments)}."
 
 
 def _evaluate_crop_diseases(
@@ -40,11 +59,12 @@ def _evaluate_crop_diseases(
     labels: list,
     allowed_rules: list[str],
     hourly: dict,
-) -> list[DiseaseRisk]:
+) -> tuple[list[DiseaseRisk], dict[str, str]]:
     """Evaluate all diseases of a crop that have an active weather rule."""
     rule_cache: dict[str, RuleResult] = {}
     days_cache: dict[float, list[DailySummary]] = {}
     results: list[DiseaseRisk] = []
+    rule_reasons: dict[str, str] = {}
     seen: set[tuple[str, str]] = set()
 
     for label in labels:
@@ -65,6 +85,8 @@ def _evaluate_crop_diseases(
             rule_cache[rule_name] = WEATHER_RULES[rule_name](days_cache[rh_threshold])
 
         res = rule_cache[rule_name]
+        if res.reason:
+            rule_reasons[rule_name] = res.reason
         results.append(
             DiseaseRisk(
                 disease=label.disease,
@@ -73,7 +95,7 @@ def _evaluate_crop_diseases(
                 risk_index=res.risk_index,
             )
         )
-    return results
+    return results, rule_reasons
 
 
 @router.post("/v1/risk", response_model=RiskResponse)
@@ -120,7 +142,9 @@ async def risk(body: RiskRequest, request: Request) -> RiskResponse:
             detail=f"Failed to fetch weather data from Open-Meteo: {exc}",
         ) from exc
 
-    diseases = _evaluate_crop_diseases(body.crop, state.labels, config.weather_rules, hourly)
+    diseases, rule_reasons = _evaluate_crop_diseases(
+        body.crop, state.labels, config.weather_rules, hourly
+    )
 
     if not diseases:
         return RiskResponse(
@@ -139,7 +163,7 @@ async def risk(body: RiskRequest, request: Request) -> RiskResponse:
         crop=body.crop,
         level=overall_level,
         risk_index=overall_index,
-        reason=_format_reason(body.crop, overall_level, diseases, 14),
+        reason=_format_reason(body.crop, overall_level, diseases, rule_reasons),
         diseases=diseases,
         generated_at=datetime.now(UTC),
     )
