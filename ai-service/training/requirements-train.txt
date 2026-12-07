@@ -10,3 +10,6 @@ onnx==1.23.2
 onnxruntime==1.31.1
 huggingface_hub==2.4.0
 Pillow==13.0.0
+cleanlab==2.9.0
+pyarrow==26.0.1
+transformers==5.25.1

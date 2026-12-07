@@ -11,6 +11,7 @@ Rootine has three parts in one repository: `frontend/`, `backend/` and `ai-servi
 | `ai-service` | Python 3.11, FastAPI, ONNX Runtime | 8000 | Image diagnosis and weather-based disease risk |
 | `db` | PostgreSQL with PostGIS | 5432 | Users, parcels (geometries), diagnoses, risk results |
 | `rabbitmq` | RabbitMQ with management UI | 5672, 15672 | Alert messages between the daily job and the alert consumer |
+| `mailpit` | Mailpit | 1025 (SMTP), 8025 (web UI) | Local mail sink for development: alert emails are caught here, not sent out |
 
 ## How the parts talk
 
@@ -21,10 +22,19 @@ Rootine has three parts in one repository: `frontend/`, `backend/` and `ai-servi
 
 ## Daily risk job and alerts
 
-1. Once a day the backend goes through all parcels.
-2. For each parcel it calls the AI service `POST /v1/risk` and stores the result. The stored results feed the heatmap endpoints.
-3. If the risk is high, the backend publishes a message to RabbitMQ.
-4. A consumer reads the message, sends an email and pushes an SSE event to the user's open app.
+1. Once a day the backend goes through the parcels of all users. The default time is 06:00 UTC (`RISK_REFRESH_CRON`, `RISK_REFRESH_ZONE`).
+2. For each parcel it calls the AI service `POST /v1/risk` with the parcel centre and crop, and stores the latest result (one row per parcel). If the AI call fails, the parcel is skipped and its last good result stays.
+3. `GET /risk/heatmap` reads the stored results: one point per parcel of the user. Parcels without a stored result are left out.
+4. If the new risk level is `high`, the backend publishes a message to RabbitMQ. Low and medium risk send nothing.
+5. A consumer reads the message and sends an email to the parcel owner. If sending fails, RabbitMQ retries up to three times, then moves the message to a dead-letter queue.
+6. After the email is sent, the consumer pushes a `risk-alert` SSE event to the owner's open streams (`GET /alerts/stream`). Events are not replayed for a user who was offline.
+
+## What is real today
+
+- Real on `main`: the daily job, stored risk, `GET /risk/heatmap`, the RabbitMQ alert flow, email (to Mailpit in development) and the SSE stream. The backend does not call the AI endpoint `POST /v1/threat`, which is still a fixed mock answer.
+- The frontend does not use the heatmap or the SSE stream yet. The map has no heatmap layer and the alerts page shows "Stream not connected".
+- Weather rules: Hutton and TOMCAST (tomato, potato), Mills (apple), Spotts (grape). Other crops return `not_modelled`.
+- Diagnosis: the classifier on `main` serves the 13 tomato and potato classes. Other crops are listed by `GET /v1/crops`, but a photo diagnosis for them returns `crop_not_supported` until the 38-class model is served (open pull request #129).
 
 ## Diagnosis flow
 

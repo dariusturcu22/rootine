@@ -1,0 +1,28 @@
+{
+  "temperature": 4.2145,
+  "crop_match_threshold": 0.09,
+  "confidence_threshold": null,
+  "fit_photos": 2268,
+  "held_out_photos": 616,
+  "crop_check_on_fit_photos": {
+    "wrong_crops_detected": 0.9171,
+    "false_alarms": 0.1345
+  },
+  "held_out_before": {
+    "accuracy": 0.4984,
+    "nll": 2.083,
+    "ece": 0.3277,
+    "mean_confidence": 0.8084,
+    "right_crop_mass": 0.3968,
+    "wrong_crop_mass": 0.0242
+  },
+  "held_out_after": {
+    "accuracy": 0.4984,
+    "nll": 1.2242,
+    "ece": 0.0456,
+    "mean_confidence": 0.4776,
+    "right_crop_mass": 0.2352,
+    "wrong_crop_mass": 0.0534
+  },
+  "model": "v0.3.0"
+}

@@ -4,7 +4,7 @@ First draft. Only the backend calls this service. It is not reachable from the b
 
 Base URL inside Docker: `http://ai-service:8000`. Locally: `http://localhost:8000`.
 
-With `AI_MOCK=true` the service runs in **mock mode** and returns the fixed responses shown below. With `AI_MOCK=false` the service loads `models/plant-v1/model.onnx` and **refuses to start** if the file is missing (download it with `python scripts/download_model.py --tag v0.1.0-demo1`).
+With `AI_MOCK=true` the service runs in **mock mode** and returns the fixed responses shown below. With `AI_MOCK=false` the service loads `models/plant-v1/model.onnx` and **refuses to start** if the file is missing (download it with `python scripts/download_model.py --tag v0.3.1`). It also refuses to start if the model does not have one output per row of `labels.csv` (38). The 13-class `v0.1.0-demo1` model does not match; the 38-class model is in the `v0.3.1` release, which is the one to download.
 
 ## GET /health
 
@@ -20,40 +20,38 @@ Response `200`:
 
 Lists the crops that are enabled. Data comes from `ai-service/models/plant-v1/labels.csv` and `crops.json`.
 
+The model knows the 38 PlantVillage classes of 14 crops. Nine crops have at least two classes and are enabled: `apple`, `cherry`, `corn`, `grape`, `peach`, `pepper`, `potato`, `strawberry`, `tomato`. Five crops have only one class in PlantVillage, so a diagnosis cannot choose between anything. They are disabled in `crops.json` and not listed here: `blueberry`, `orange`, `raspberry`, `soybean`, `squash`.
+
 Fields of each crop:
 
 | Field | Meaning |
 |---|---|
-| `crop` | Crop name, lowercase (`tomato`, `potato`) |
+| `crop` | Crop name, lowercase (`apple`, `tomato`, ...) |
 | `diagnosis_supported` | `true` if photo diagnosis works for this crop |
 | `weather_supported` | `true` if at least one weather rule exists for this crop |
 | `support_level` | `lab_and_field_tested`, `lab_only` or `not_supported` |
-| `weather_rules` | Names of the weather rules used (`hutton`, `tomcast`) |
-| `classes` | Disease names the model can output for this crop (`healthy` is a class) |
+| `weather_rules` | Names of the weather rules used (`hutton`, `tomcast`, `mills`, `spotts`) |
+| `classes` | Disease names the model can output for this crop, in `labels.csv` order (`healthy` is a class) |
 
-Response `200`:
+Response `200` (two of the nine crops shown):
 
 ```json
 [
+  {
+    "crop": "apple",
+    "diagnosis_supported": true,
+    "weather_supported": true,
+    "support_level": "lab_only",
+    "weather_rules": ["mills"],
+    "classes": ["apple_scab", "black_rot", "cedar_apple_rust", "healthy"]
+  },
   {
     "crop": "potato",
     "diagnosis_supported": true,
     "weather_supported": true,
     "support_level": "lab_only",
     "weather_rules": ["hutton"],
-    "classes": ["early_blight", "healthy", "late_blight"]
-  },
-  {
-    "crop": "tomato",
-    "diagnosis_supported": true,
-    "weather_supported": true,
-    "support_level": "lab_only",
-    "weather_rules": ["hutton", "tomcast"],
-    "classes": [
-      "bacterial_spot", "early_blight", "healthy", "late_blight", "leaf_mold",
-      "mosaic_virus", "septoria_leaf_spot", "spider_mites", "target_spot",
-      "yellow_leaf_curl_virus"
-    ]
+    "classes": ["early_blight", "late_blight", "healthy"]
   }
 ]
 ```
@@ -78,11 +76,13 @@ Response `200`:
 
 How the answer is built:
 
+- The model returns one score for each of the 38 classes. Score number `i` belongs to the row with `class_id` = `i` in `labels.csv`. At startup the service refuses to run a model whose number of outputs is not the number of rows in `labels.csv` (for example the 13-class Demo 1 model).
 - With `crop`, only the classes of that crop can win: the probabilities are recomputed over that crop's classes only.
-- `crop_check` is `mismatch` when the classes of the requested crop together get less than 0.5 of the probability before masking (the photo does not look like that crop). It does not change `status`. Without `crop`, `crop_check` is `ok`.
+- Without `crop`, all 38 classes can win, so `crop` in the answer can also be a crop that is not enabled (for example `blueberry`). `support_level` is then `not_supported`.
+- `crop_check` is `mismatch` when the classes of the requested crop together get less than `crop_match_threshold` from `metadata.json` (0.5 when that key is missing) of the probability before masking, after the temperature is applied (the photo does not look like that crop). It does not change `status`. Without `crop`, `crop_check` is `ok`.
 - `status` is `unsure` when the best probability is below `confidence_threshold` from `metadata.json`, or below 0.60 when that key is missing.
 - `invalid_image` is returned for a file that is not a readable image, a file larger than 10 MB, and an image with too many pixels (decompression bomb). The EXIF orientation of a photo is applied before resizing.
-- A crop that is unknown, disabled, or without diagnosis support gives `crop_not_supported` before any inference.
+- A crop that is unknown, disabled, or without diagnosis support gives `crop_not_supported` before any inference. This includes the five single-class crops (`blueberry`, `orange`, `raspberry`, `soybean`, `squash`).
 | `support_level` | `lab_and_field_tested`, `lab_only`, `not_supported` |
 | `model_version` | For example `plant-v1` |
 

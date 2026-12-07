@@ -16,6 +16,8 @@ class DailySummary:
     wet_hours_count: int = 0
     mean_temp_during_wet_hours: float | None = None
     longest_continuous_wet_run: int = 0
+    max_temp_c: float | None = None
+    longest_continuous_temp_21_30: int = 0
 
     @property
     def t_min(self) -> float:
@@ -83,6 +85,24 @@ def _trailing_wet_hours(
     return trailing
 
 
+def _longest_temp_band_run(
+    temps: list[float | None],
+    low_c: float = 21.0,
+    high_c: float = 30.0,
+) -> int:
+    """Return longest continuous hourly streak within [low_c, high_c] for a day."""
+    longest = 0
+    current = 0
+    for temp in temps:
+        if temp is not None and low_c <= temp <= high_c:
+            current += 1
+            if current > longest:
+                longest = current
+        else:
+            current = 0
+    return longest
+
+
 def summarize_days(
     hourly: dict[str, Any],
     rh_threshold: float = 90.0,
@@ -138,8 +158,10 @@ def summarize_days(
         day_precips = [r[2] for r in valid_pairs]
 
         t_min = min(day_temps)
+        t_max = max(day_temps)
         t_mean = sum(day_temps) / len(day_temps)
         total_precip = sum(day_precips)
+        longest_temp_21_30 = _longest_temp_band_run(raw_temps, 21.0, 30.0)
 
         in_day_wet_temps = [
             t for t, rh in zip(day_temps, day_rhs, strict=True) if rh >= rh_threshold
@@ -170,6 +192,8 @@ def summarize_days(
                 wet_hours_count=wet_count,
                 mean_temp_during_wet_hours=mean_wet_temp,
                 longest_continuous_wet_run=longest_run,
+                max_temp_c=t_max,
+                longest_continuous_temp_21_30=longest_temp_21_30,
             )
         )
 

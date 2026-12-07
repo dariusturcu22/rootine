@@ -35,6 +35,11 @@ ai-service/data/
 *.tar.gz
 ai-service/training/datasets/*
 !ai-service/training/datasets/.gitkeep
+!ai-service/training/datasets/field_train_manifest.csv
+!ai-service/training/datasets/field_test_manifest.csv
+!ai-service/training/datasets/field_excluded_manifest.csv
+!ai-service/training/datasets/field_class_distribution.txt
+!ai-service/training/datasets/field_cleaning.csv
 ai-service/models/**/model.onnx
 training/datasets/images/
 gradcam
