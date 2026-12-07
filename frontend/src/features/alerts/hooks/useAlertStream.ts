@@ -10,11 +10,18 @@ type AlertStreamState = {
 }
 
 const reconnectDelayMilliseconds = 3000
+const connectionTimeoutMilliseconds = 10000
 const maximumStoredAlerts = 100
 
 function getStreamErrorMessage(error: unknown): string {
   if (error instanceof ApiError && error.status === 501) {
     return 'Live alerts are not available yet. Please try again later.'
+  }
+  if (error instanceof SyntaxError) {
+    return 'A live alert could not be read. Please try again shortly.'
+  }
+  if (error instanceof DOMException && error.name === 'AbortError') {
+    return 'The live alert connection timed out. Please try again shortly.'
   }
   return 'We could not connect to live alerts. Please try again shortly.'
 }
@@ -37,12 +44,8 @@ function parseServerSentEvents(buffer: string, onAlert: (alert: AlertEvent) => v
     }
 
     if (eventName === 'risk-alert' && dataLines.length > 0) {
-      try {
-        const alert = JSON.parse(dataLines.join('\n')) as AlertEvent
-        onAlert(alert)
-      } catch (error) {
-        void error
-      }
+      const alert = JSON.parse(dataLines.join('\n')) as AlertEvent
+      onAlert(alert)
     }
   }
 
@@ -78,7 +81,7 @@ export function useAlertStream(): AlertStreamState {
   useEffect(() => {
     let active = true
     let reconnectTimer: number | undefined
-    const abortController = new AbortController()
+    let activeConnectionController: AbortController | null = null
 
     const addAlert = (alert: AlertEvent) => {
       if (!active) return
@@ -94,11 +97,18 @@ export function useAlertStream(): AlertStreamState {
 
     const connect = async () => {
       if (!active) return
+      const connectionController = new AbortController()
+      activeConnectionController = connectionController
+      const connectionTimeout = window.setTimeout(
+        () => connectionController.abort(),
+        connectionTimeoutMilliseconds,
+      )
       setStatus('connecting')
       setErrorMessage(null)
 
       try {
-        const response = await openAlertStream(abortController.signal)
+        const response = await openAlertStream(connectionController.signal)
+        window.clearTimeout(connectionTimeout)
         if (!active) return
         setStatus('connected')
         await readAlertStream(response, addAlert)
@@ -113,6 +123,11 @@ export function useAlertStream(): AlertStreamState {
         if (!(error instanceof ApiError && error.status === 401)) {
           scheduleReconnect()
         }
+      } finally {
+        window.clearTimeout(connectionTimeout)
+        if (activeConnectionController === connectionController) {
+          activeConnectionController = null
+        }
       }
     }
 
@@ -120,7 +135,7 @@ export function useAlertStream(): AlertStreamState {
 
     return () => {
       active = false
-      abortController.abort()
+      activeConnectionController?.abort()
       if (reconnectTimer !== undefined) {
         window.clearTimeout(reconnectTimer)
       }

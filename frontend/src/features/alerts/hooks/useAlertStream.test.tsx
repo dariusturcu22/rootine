@@ -1,4 +1,4 @@
-import { cleanup, renderHook, waitFor } from '@testing-library/react'
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore } from '../../auth/store/authStore'
 import type { AlertEvent } from '../../../lib/apiClient'
@@ -20,6 +20,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   useAuthStore.getState().clear()
   vi.restoreAllMocks()
 })
@@ -70,5 +71,50 @@ describe('useAlertStream', () => {
     })
     expect(result.current.errorMessage).not.toContain(technicalDetail)
     unmount()
+  })
+
+  it('shows a friendly error when a risk alert contains invalid JSON', async () => {
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('event: risk-alert\ndata: invalid\n\n'))
+        controller.close()
+      },
+    })
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(stream, { headers: { 'Content-Type': 'text/event-stream' } }),
+    )
+
+    const { result, unmount } = renderHook(() => useAlertStream())
+
+    await waitFor(() => {
+      expect(result.current.errorMessage).toBe(
+        'A live alert could not be read. Please try again shortly.',
+      )
+    })
+    unmount()
+  })
+
+  it('shows a friendly error when the stream handshake times out', async () => {
+    vi.useFakeTimers()
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      (_request, options) =>
+        new Promise((_resolve, reject) => {
+          options?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('Request aborted', 'AbortError'))
+          })
+        }),
+    )
+    const { result, unmount } = renderHook(() => useAlertStream())
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10000)
+    })
+
+    expect(fetchMock).toHaveBeenCalledOnce()
+    expect(result.current.errorMessage).toBe(
+      'The live alert connection timed out. Please try again shortly.',
+    )
+    unmount()
+    vi.useRealTimers()
   })
 })
