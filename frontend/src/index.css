@@ -15,6 +15,17 @@
   --color-ink: #26332a;
   --color-muted: #69756b;
   --color-border: #d7dfd4;
+  --color-risk-high: #b9534b;
+  --color-risk-high-text: #983d35;
+  --color-risk-medium: #d3b333;
+  --color-risk-medium-text: #80630b;
+  --color-risk-low: #63a775;
+  --color-risk-low-text: #347b47;
+  --color-risk-unavailable: #9aa59a;
+  --color-alert-error-border: #e8c3bc;
+  --color-alert-error-surface: #fff3f0;
+  --color-alert-error-text: #8d3022;
+  --color-alert-progress-track: #e4e8e3;
 }
 
 * {
