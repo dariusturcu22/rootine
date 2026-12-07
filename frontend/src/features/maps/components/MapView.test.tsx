@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { deleteParcel, type Crop } from '../../../lib/apiClient'
+import { deleteParcel, type Crop, type HeatmapPoint } from '../../../lib/apiClient'
 import { server } from '../../../test/msw/server'
 import { MapView } from './MapView'
 
@@ -48,10 +48,58 @@ type PolygonMockProps = {
   }
 }
 
+type CircleMarkerMockProps = {
+  center: [number, number]
+  pathOptions: { fillColor: string }
+  eventHandlers?: { click: () => void }
+}
+
 const editControlProps = vi.fn<(props: EditControlMockProps) => void>()
 const registeredMapEvents: Array<{
   zoomend: (event: { target: { getZoom: () => number } }) => void
 }> = []
+const sampleHeatmapPoints: HeatmapPoint[] = [
+  {
+    parcelId: '3b241101-e2bb-4255-8caf-4136c566a962',
+    name: 'Low field',
+    crop: 'potato',
+    latitude: 46.7,
+    longitude: 23.5,
+    level: 'low',
+    riskIndex: 12,
+    generatedAt: '2026-11-01T06:00:00Z',
+  },
+  {
+    parcelId: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+    name: 'Medium field',
+    crop: 'tomato',
+    latitude: 46.6,
+    longitude: 24.2,
+    level: 'medium',
+    riskIndex: 42,
+    generatedAt: '2026-11-01T06:00:00Z',
+  },
+  {
+    parcelId: '9a1c7f52-6b3e-4c1a-9d0e-1f2a3b4c5d6e',
+    name: 'High field',
+    crop: 'potato',
+    latitude: 46.8,
+    longitude: 24.4,
+    level: 'high',
+    riskIndex: 82,
+    generatedAt: '2026-11-01T06:00:00Z',
+  },
+  {
+    parcelId: '11111111-2222-4333-8444-555555555555',
+    name: 'Unmodelled field',
+    crop: 'tomato',
+    latitude: 46.9,
+    longitude: 24.6,
+    level: 'not_modelled',
+    riskIndex: 0,
+    generatedAt: '2026-11-01T06:00:00Z',
+  },
+]
 
 function renderMapView() {
   registeredMapEvents.length = 0
@@ -75,6 +123,14 @@ vi.mock('react-leaflet', () => ({
     </div>
   ),
   TileLayer: () => <div data-testid="tile-layer" />,
+  CircleMarker: ({ center, pathOptions, eventHandlers }: CircleMarkerMockProps) => (
+    <button
+      data-testid="risk-marker"
+      data-position={center.join(',')}
+      data-color={pathOptions.fillColor}
+      onClick={() => eventHandlers?.click()}
+    />
+  ),
   FeatureGroup: ({ children }: { children?: ReactNode }) => (
     <div data-testid="feature-group">{children}</div>
   ),
@@ -239,42 +295,77 @@ describe('MapView', () => {
       )
     })
   })
+})
 
-  describe('Map crop options', () => {
-    it('renders all crops from the crops endpoint response', async () => {
-      const availableCrops = Array.from({ length: 14 }, (_, cropIndex): Crop => ({
-        crop: `crop-${cropIndex + 1}`,
-        diagnosisSupported: true,
-        weatherSupported: false,
-        supportLevel: 'lab_only',
-        weatherRules: [],
-        classes: [`class-${cropIndex + 1}`],
-      }))
-      server.use(http.get('*/api/crops', () => HttpResponse.json(availableCrops)))
+describe('MapView heatmap markers', () => {
+  it('plots every heatmap point with a color for its risk level', async () => {
+    server.use(http.get('*/api/risk/heatmap', () => HttpResponse.json(sampleHeatmapPoints)))
 
-      renderMapView()
+    renderMapView()
 
-      const onCreated = editControlProps.mock.lastCall?.[0].onCreated
-      if (!onCreated) {
-        throw new Error('Expected EditControl to receive an onCreated handler')
-      }
-
-      onCreated({
-        layer: {
-          getLatLngs: () => [
-            [
-              { lat: 45, lng: 25 },
-              { lat: 45, lng: 25.1 },
-              { lat: 45.1, lng: 25 },
-            ],
-          ],
-        },
-      } as DrawEvents.Created)
-
-      await screen.findByRole('option', { name: 'crop-14' })
-      const cropOptions = screen.getAllByRole('option')
-
-      expect(cropOptions).toHaveLength(availableCrops.length + 1)
+    await waitFor(() => {
+      expect(screen.getAllByTestId('risk-marker')).toHaveLength(sampleHeatmapPoints.length)
     })
+
+    expect(
+      screen.getAllByTestId('risk-marker').map((marker) => marker.getAttribute('data-color')),
+    ).toEqual([
+      'var(--color-risk-low)',
+      'var(--color-risk-medium)',
+      'var(--color-risk-high)',
+      'var(--color-risk-unavailable)',
+    ])
+    expect(
+      screen.getAllByTestId('risk-marker').map((marker) => marker.getAttribute('data-position')),
+    ).toEqual(['46.7,23.5', '46.6,24.2', '46.8,24.4', '46.9,24.6'])
+  })
+
+  it('opens a popup with the parcel name and risk level', async () => {
+    renderMapView()
+
+    const markers = await screen.findAllByTestId('risk-marker')
+    await userEvent.click(markers[0]!)
+
+    expect(screen.getByTestId('parcel-popup')).toHaveTextContent('North field')
+    expect(screen.getByTestId('parcel-popup')).toHaveTextContent('Medium')
+    expect(screen.getByTestId('parcel-popup')).not.toHaveTextContent(/reason/i)
+  })
+})
+
+describe('Map crop options', () => {
+  it('renders all crops from the crops endpoint response', async () => {
+    const availableCrops = Array.from({ length: 14 }, (_, cropIndex): Crop => ({
+      crop: `crop-${cropIndex + 1}`,
+      diagnosisSupported: true,
+      weatherSupported: false,
+      supportLevel: 'lab_only',
+      weatherRules: [],
+      classes: [`class-${cropIndex + 1}`],
+    }))
+    server.use(http.get('*/api/crops', () => HttpResponse.json(availableCrops)))
+
+    renderMapView()
+
+    const onCreated = editControlProps.mock.lastCall?.[0].onCreated
+    if (!onCreated) {
+      throw new Error('Expected EditControl to receive an onCreated handler')
+    }
+
+    onCreated({
+      layer: {
+        getLatLngs: () => [
+          [
+            { lat: 45, lng: 25 },
+            { lat: 45, lng: 25.1 },
+            { lat: 45.1, lng: 25 },
+          ],
+        ],
+      },
+    } as DrawEvents.Created)
+
+    await screen.findByRole('option', { name: 'crop-14' })
+    const cropOptions = screen.getAllByRole('option')
+
+    expect(cropOptions).toHaveLength(availableCrops.length + 1)
   })
 })

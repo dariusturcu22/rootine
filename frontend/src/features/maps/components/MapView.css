@@ -249,6 +249,45 @@
   text-transform: capitalize;
 }
 
+.parcel-risk-level {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-muted);
+  font-size: 0.94rem;
+}
+
+.parcel-risk-badge {
+  padding: 5px 9px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.parcel-risk-badge-low {
+  background: color-mix(in srgb, var(--color-risk-low) 14%, var(--color-surface));
+  color: var(--color-risk-low-text);
+}
+
+.parcel-risk-badge-medium {
+  background: color-mix(in srgb, var(--color-risk-medium) 22%, var(--color-surface));
+  color: var(--color-risk-medium-text);
+}
+
+.parcel-risk-badge-high {
+  background: color-mix(in srgb, var(--color-risk-high) 14%, var(--color-surface));
+  color: var(--color-risk-high-text);
+}
+
+.parcel-risk-badge-not_modelled {
+  background: color-mix(in srgb, var(--color-risk-unavailable) 14%, var(--color-surface));
+  color: var(--color-muted);
+}
+
 .parcel-diagnosis-link {
   display: inline-flex;
   min-height: 46px;
