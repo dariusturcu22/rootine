@@ -3,6 +3,7 @@ import {
   createParcel,
   deleteParcel,
   getCrops,
+  getHeatmap,
   getParcels,
   updateParcel,
   type ParcelInput,
@@ -11,6 +12,10 @@ import {
 export const parcelKeys = {
   all: ['parcels'] as const,
   crops: ['crops'] as const,
+}
+
+export const heatmapKeys = {
+  all: ['risk', 'heatmap'] as const,
 }
 
 export function useParcelQueryClient() {
@@ -28,6 +33,13 @@ export function useCrops() {
   return useQuery({
     queryKey: parcelKeys.crops,
     queryFn: getCrops,
+  })
+}
+
+export function useHeatmap() {
+  return useQuery({
+    queryKey: heatmapKeys.all,
+    queryFn: getHeatmap,
   })
 }
 
