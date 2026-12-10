@@ -81,15 +81,21 @@ def assess(days: list[DailySummary]) -> RuleResult:
       for predicting apple scab infection periods", Phytopathology 79: 304-310.
     """
     if not days:
-        return RuleResult(level="low", risk_index=0)
+        return RuleResult(
+            level="low",
+            risk_index=0,
+            reason="insufficient weather data to evaluate apple scab infection",
+        )
 
-    severities = [
-        daily_mills_severity(d.mean_temp_during_wet_hours, d.longest_continuous_wet_run)
+    scored = [
+        (daily_mills_severity(d.mean_temp_during_wet_hours, d.longest_continuous_wet_run), d)
         for d in days
     ]
-    peak_sev = max(severities)
+    severities = [sev for sev, _ in scored]
+    peak_sev, peak_day = max(scored, key=lambda item: (item[0], item[1].longest_continuous_wet_run))
     total_sev = sum(severities)
     mod_or_heavy_days = sum(1 for s in severities if s >= SEVERITY_MODERATE)
+    infection_days = sum(1 for s in severities if s >= SEVERITY_LIGHT)
 
     if (
         peak_sev == SEVERITY_HEAVY
@@ -100,12 +106,32 @@ def assess(days: list[DailySummary]) -> RuleResult:
             25,
             (total_sev - SEVERITY_HEAVY) * 5 + (10 if peak_sev == SEVERITY_HEAVY else 0),
         )
-        return RuleResult(level="high", risk_index=min(100, 75 + max(0, extra)))
+        peak_temp = peak_day.mean_temp_during_wet_hours or 0.0
+        if peak_sev == SEVERITY_HEAVY:
+            reason = (
+                f"{peak_day.longest_continuous_wet_run}h continuous wetness at "
+                f"{peak_temp:.0f} °C (heavy apple scab infection)"
+            )
+        else:
+            reason = (
+                f"{infection_days} apple scab infection periods, peaking at "
+                f"{peak_day.longest_continuous_wet_run}h wetness at {peak_temp:.0f} °C"
+            )
+        return RuleResult(level="high", risk_index=min(100, 75 + max(0, extra)), reason=reason)
 
     if peak_sev >= SEVERITY_LIGHT:
         base = 55 if peak_sev == SEVERITY_MODERATE else 40
         extra = min(19, (total_sev - SEVERITY_LIGHT) * 8)
-        return RuleResult(level="medium", risk_index=min(74, base + max(0, extra)))
+        sev_label = "moderate" if peak_sev == SEVERITY_MODERATE else "light"
+        peak_temp = peak_day.mean_temp_during_wet_hours or 0.0
+        return RuleResult(
+            level="medium",
+            risk_index=min(74, base + max(0, extra)),
+            reason=(
+                f"{peak_day.longest_continuous_wet_run}h continuous wetness at "
+                f"{peak_temp:.0f} °C ({sev_label} apple scab infection)"
+            ),
+        )
 
     near_wet_hours = max(
         (
@@ -117,8 +143,20 @@ def assess(days: list[DailySummary]) -> RuleResult:
         default=0,
     )
     if near_wet_hours >= NEAR_WET_HOURS_MED_LOW:
-        return RuleResult(level="low", risk_index=25)
+        return RuleResult(
+            level="low",
+            risk_index=25,
+            reason=f"peak {near_wet_hours}h continuous wetness, below Mills infection threshold",
+        )
     if near_wet_hours >= NEAR_WET_HOURS_MIN_LOW:
-        return RuleResult(level="low", risk_index=15)
+        return RuleResult(
+            level="low",
+            risk_index=15,
+            reason=f"brief {near_wet_hours}h wet spell, below Mills infection threshold",
+        )
 
-    return RuleResult(level="low", risk_index=5)
+    return RuleResult(
+        level="low",
+        risk_index=5,
+        reason="no sustained leaf-wetness period above infection thresholds",
+    )

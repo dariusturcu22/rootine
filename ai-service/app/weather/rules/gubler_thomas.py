@@ -22,6 +22,38 @@ def has_extreme_heat(day: DailySummary) -> bool:
     return day.max_temp_c is not None and day.max_temp_c >= EXTREME_HEAT_C
 
 
+def _compute_index_stats(days: list[DailySummary]) -> tuple[int, int, int, int]:
+    """Simulate Gubler-Thomas index; return (index, favorable_days, max_streak, heat_days)."""
+    index = 0
+    streak = 0
+    max_streak = 0
+    favorable_days = 0
+    heat_days = 0
+    established = False
+
+    for day in days:
+        favorable = is_favorable_day(day)
+        hot = has_extreme_heat(day)
+        favorable_days += int(favorable)
+        heat_days += int(hot)
+        streak = streak + 1 if favorable else 0
+        max_streak = max(max_streak, streak)
+
+        if established:
+            index += DAILY_INCREASE if favorable else -DAILY_DECAY
+        elif favorable:
+            established = streak >= INITIATION_DAYS_REQUIRED
+            index = min(streak, INITIATION_DAYS_REQUIRED) * DAILY_INCREASE
+        else:
+            index = max(0, index - DAILY_DECAY)
+
+        if hot:
+            index -= HEAT_PENALTY
+        index = max(0, min(100, index))
+
+    return index, favorable_days, max_streak, heat_days
+
+
 def assess(days: list[DailySummary]) -> RuleResult:
     """Powdery mildew risk using the UC Davis Gubler-Thomas risk index.
 
@@ -36,37 +68,39 @@ def assess(days: list[DailySummary]) -> RuleResult:
       powdery mildew risk index", APSnet Features.
     """
     if not days:
-        return RuleResult(level="low", risk_index=0)
+        return RuleResult(
+            level="low",
+            risk_index=0,
+            reason="insufficient weather data to evaluate powdery mildew risk",
+        )
 
-    index = 0
-    consecutive_favorable = 0
-    established = False
-
-    for day in days:
-        favorable = is_favorable_day(day)
-        hot = has_extreme_heat(day)
-
-        if not established:
-            if favorable:
-                consecutive_favorable += 1
-                if consecutive_favorable >= INITIATION_DAYS_REQUIRED:
-                    established = True
-                    index = INITIATION_DAYS_REQUIRED * DAILY_INCREASE
-                else:
-                    index = consecutive_favorable * DAILY_INCREASE
-            else:
-                consecutive_favorable = 0
-                index = max(0, index - DAILY_DECAY)
-        else:
-            index += DAILY_INCREASE if favorable else -DAILY_DECAY
-
-        if hot:
-            index -= HEAT_PENALTY
-
-        index = max(0, min(100, index))
+    index, favorable_days, max_consecutive, heat_days = _compute_index_stats(days)
+    day_word = "day" if favorable_days == 1 else "days"
 
     if index >= HIGH_THRESHOLD:
-        return RuleResult(level="high", risk_index=index)
+        return RuleResult(
+            level="high",
+            risk_index=index,
+            reason=(
+                f"{favorable_days} favorable {day_word} with ≥ {FAVORABLE_HOURS_REQUIRED}h "
+                f"in 21–30 °C (index {index}/100, {max_consecutive}-day streak)"
+            ),
+        )
     if index >= MEDIUM_THRESHOLD:
-        return RuleResult(level="medium", risk_index=index)
-    return RuleResult(level="low", risk_index=index)
+        heat_note = f", tempered by {heat_days} hot days ≥ 35 °C" if heat_days > 0 else ""
+        return RuleResult(
+            level="medium",
+            risk_index=index,
+            reason=(
+                f"powdery mildew index at {index}/100 ({favorable_days} favorable {day_word} "
+                f"in 21–30 °C{heat_note})"
+            ),
+        )
+    if favorable_days > 0:
+        reason = (
+            f"only {favorable_days} favorable {day_word} in 21–30 °C "
+            f"(index {index}/100, below epidemic initiation)"
+        )
+    else:
+        reason = f"no days with ≥ {FAVORABLE_HOURS_REQUIRED} continuous hours in 21–30 °C"
+    return RuleResult(level="low", risk_index=index, reason=reason)
