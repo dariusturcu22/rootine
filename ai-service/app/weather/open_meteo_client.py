@@ -30,6 +30,7 @@ class OpenMeteoClient:
         self._owns_http = http is None
         self._http = http or httpx.AsyncClient(timeout=10.0)
         self._cache: dict[tuple[float, float, str], tuple[float, dict[str, Any]]] = {}
+        self._locks: dict[tuple[float, float, str], asyncio.Lock] = {}
 
     async def aclose(self) -> None:
         """Close the underlying HTTP client if owned by this instance."""
@@ -74,29 +75,36 @@ class OpenMeteoClient:
         if cached is not None and (now - cached[0]) < self.cache_ttl:
             return cached[1]
 
-        if replay_date is None:
-            url = self.base_url
-            params: dict[str, Any] = {
-                "latitude": latitude,
-                "longitude": longitude,
-                "hourly": HOURLY_VARS,
-                "past_days": 7,
-                "forecast_days": 7,
-                "timezone": TIMEZONE,
-            }
-        else:
-            url = self.archive_url
-            start_date = replay_date - timedelta(days=7)
-            end_date = replay_date + timedelta(days=6)
-            params = {
-                "latitude": latitude,
-                "longitude": longitude,
-                "hourly": HOURLY_VARS,
-                "start_date": start_date.isoformat(),
-                "end_date": end_date.isoformat(),
-                "timezone": TIMEZONE,
-            }
+        lock = self._locks.setdefault(key, asyncio.Lock())
+        async with lock:
+            now = time.monotonic()
+            cached = self._cache.get(key)
+            if cached is not None and (now - cached[0]) < self.cache_ttl:
+                return cached[1]
 
-        payload = await self._get_with_retry(url, params)
-        self._cache[key] = (now, payload)
-        return payload
+            if replay_date is None:
+                url = self.base_url
+                params: dict[str, Any] = {
+                    "latitude": latitude,
+                    "longitude": longitude,
+                    "hourly": HOURLY_VARS,
+                    "past_days": 7,
+                    "forecast_days": 7,
+                    "timezone": TIMEZONE,
+                }
+            else:
+                url = self.archive_url
+                start_date = replay_date - timedelta(days=7)
+                end_date = replay_date + timedelta(days=6)
+                params = {
+                    "latitude": latitude,
+                    "longitude": longitude,
+                    "hourly": HOURLY_VARS,
+                    "start_date": start_date.isoformat(),
+                    "end_date": end_date.isoformat(),
+                    "timezone": TIMEZONE,
+                }
+
+            payload = await self._get_with_retry(url, params)
+            self._cache[key] = (time.monotonic(), payload)
+            return payload

@@ -72,13 +72,27 @@ def assess(days: list[DailySummary]) -> RuleResult:
       https://www.apsnet.org/publications/plantdisease/backissues/Documents/1994Articles/PlantDisease78n06_545.PDF
     """
     if not days:
-        return RuleResult(level="low", risk_index=0)
+        return RuleResult(
+            level="low",
+            risk_index=0,
+            reason="insufficient weather data to evaluate TOMCAST disease severity",
+        )
 
-    total_dsv = sum(daily_dsv(d.mean_temp_during_wet_hours, d.wet_hours_count) for d in days)
+    daily_scores = [daily_dsv(d.mean_temp_during_wet_hours, d.wet_hours_count) for d in days]
+    total_dsv = sum(daily_scores)
+    wet_days = sum(1 for score in daily_scores if score > 0)
+    day_word = "day" if wet_days == 1 else "days"
 
     if total_dsv >= HIGH_RISK_DSV_THRESHOLD:
         scaled = 75 + min(25, (total_dsv - HIGH_RISK_DSV_THRESHOLD) * 2)
-        return RuleResult(level="high", risk_index=min(100, scaled))
+        return RuleResult(
+            level="high",
+            risk_index=min(100, scaled),
+            reason=(
+                f"cumulative TOMCAST DSV reached {total_dsv} across {wet_days} wet {day_word} "
+                f"(action threshold ≥ {HIGH_RISK_DSV_THRESHOLD})"
+            ),
+        )
 
     if total_dsv >= MEDIUM_RISK_DSV_THRESHOLD:
         scaled = 40 + int(
@@ -86,7 +100,22 @@ def assess(days: list[DailySummary]) -> RuleResult:
             * 30
             / (HIGH_RISK_DSV_THRESHOLD - MEDIUM_RISK_DSV_THRESHOLD)
         )
-        return RuleResult(level="medium", risk_index=scaled)
+        return RuleResult(
+            level="medium",
+            risk_index=scaled,
+            reason=(
+                f"cumulative TOMCAST DSV at {total_dsv} across {wet_days} wet {day_word} "
+                f"(moderate pressure, threshold {MEDIUM_RISK_DSV_THRESHOLD}"
+                f"–{HIGH_RISK_DSV_THRESHOLD - 1})"
+            ),
+        )
 
     scaled = int(total_dsv * 30 / MEDIUM_RISK_DSV_THRESHOLD)
-    return RuleResult(level="low", risk_index=scaled)
+    if total_dsv > 0:
+        reason = (
+            f"low cumulative TOMCAST DSV ({total_dsv} across {wet_days} wet {day_word}, "
+            f"below threshold {MEDIUM_RISK_DSV_THRESHOLD})"
+        )
+    else:
+        reason = "no sustained leaf-wetness period above TOMCAST infection thresholds"
+    return RuleResult(level="low", risk_index=scaled, reason=reason)

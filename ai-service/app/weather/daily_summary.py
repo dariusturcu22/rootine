@@ -34,6 +34,7 @@ class RuleResult:
 
     level: str
     risk_index: int
+    reason: str = ""
 
 
 def _longest_wet_run(

@@ -3,6 +3,7 @@ import 'leaflet-draw/dist/leaflet.draw.css'
 import type { DrawEvents, LatLng, Polygon as LeafletPolygon, Layer } from 'leaflet'
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import {
+  CircleMarker,
   FeatureGroup,
   MapContainer,
   Polygon,
@@ -19,11 +20,15 @@ import {
   type Parcel,
   type ParcelGeometry,
   type Position,
+  type HeatmapPoint,
+  type RiskLevel,
 } from '../../../lib/apiClient'
 import {
   useCreateParcel,
   useCrops,
   useDeleteParcel,
+  useHeatmap,
+  heatmapKeys,
   useParcelQueryClient,
   useParcels,
   useUpdateParcel,
@@ -32,10 +37,39 @@ import './MapView.css'
 
 type ParcelLayer = LeafletPolygon & { parcelId?: string }
 
+const HEATMAP_MARKER_RADIUS = 10
+const RISK_LEVEL_LABELS: Record<RiskLevel, string> = {
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+  not_modelled: 'Unavailable',
+}
+const RISK_LEVEL_COLORS: Record<RiskLevel, string> = {
+  low: 'var(--color-risk-low)',
+  medium: 'var(--color-risk-medium)',
+  high: 'var(--color-risk-high)',
+  not_modelled: 'var(--color-risk-unavailable)',
+}
+
 const PARCEL_PATH_OPTIONS = {
   color: '#2E7D32',
   fillColor: '#C5E1A5',
   fillOpacity: 0.55,
+}
+
+function HeatmapPopup({ point }: { point: HeatmapPoint }) {
+  return (
+    <div className="parcel-card">
+      <span className="eyebrow">WEATHER RISK</span>
+      <h2>{point.name}</h2>
+      <p className="parcel-risk-level">
+        Risk level
+        <strong className={`parcel-risk-badge parcel-risk-badge-${point.level}`}>
+          {RISK_LEVEL_LABELS[point.level]}
+        </strong>
+      </p>
+    </div>
+  )
 }
 
 function orientation(first: Position, second: Position, third: Position): number {
@@ -304,6 +338,7 @@ export function MapView() {
   const [mapZoom, setMapZoom] = useState(MAP_ZOOM)
   const [deleteMode, setDeleteMode] = useState(false)
   const [selectedParcelId, setSelectedParcelId] = useState<string | null>(null)
+  const [selectedHeatmapParcelId, setSelectedHeatmapParcelId] = useState<string | null>(null)
   const [selectedParcelPosition, setSelectedParcelPosition] = useState<[number, number] | null>(
     null,
   )
@@ -315,6 +350,9 @@ export function MapView() {
 
   const { data: parcels = [], isError: parcelsError, error: parcelsQueryError } = useParcels()
   const { data: crops = [], isError: cropsError, error: cropsQueryError } = useCrops()
+  const { data: heatmap = [], isError: heatmapError, error: heatmapQueryError } = useHeatmap()
+  const selectedHeatmapPoint =
+    heatmap.find(({ parcelId }) => parcelId === selectedHeatmapParcelId) ?? null
 
   const parcelsRef = useRef(parcels)
   const parcelLayersRef = useRef(new Map<string, ParcelLayer>())
@@ -431,16 +469,19 @@ export function MapView() {
     setGeometry(null)
     setDrawError(null)
     await queryClient.invalidateQueries({ queryKey: ['parcels'] })
+    await queryClient.invalidateQueries({ queryKey: heatmapKeys.all })
     setEditControlVersion((v) => v + 1)
   })
   const updateParcelMutation = useUpdateParcel(
     async () => {
       await queryClient.invalidateQueries({ queryKey: ['parcels'] })
+      await queryClient.invalidateQueries({ queryKey: heatmapKeys.all })
       setEditControlVersion((version) => version + 1)
     },
     async (error) => {
       setDrawError(getErrorMessage(error, 'Unable to update parcel. Please try again.'))
       await queryClient.invalidateQueries({ queryKey: ['parcels'] })
+      await queryClient.invalidateQueries({ queryKey: heatmapKeys.all })
       setEditControlVersion((version) => version + 1)
     },
   )
@@ -452,6 +493,7 @@ export function MapView() {
       currentParcels.filter(({ id }) => id !== deletedParcelId),
     )
     await queryClient.invalidateQueries({ queryKey: ['parcels'] })
+    await queryClient.invalidateQueries({ queryKey: heatmapKeys.all })
   })
 
   const updateParcelMutationRef = useRef(updateParcelMutation)
@@ -617,6 +659,23 @@ export function MapView() {
             maxZoom={19}
           />
 
+          {heatmap.map((point) => (
+            <CircleMarker
+              key={point.parcelId}
+              center={[point.latitude, point.longitude]}
+              radius={HEATMAP_MARKER_RADIUS}
+              pathOptions={{
+                color: RISK_LEVEL_COLORS[point.level],
+                fillColor: RISK_LEVEL_COLORS[point.level],
+                fillOpacity: 0.9,
+                weight: 2,
+              }}
+              eventHandlers={{
+                click: () => setSelectedHeatmapParcelId(point.parcelId),
+              }}
+            />
+          ))}
+
           <FeatureGroup key={editControlVersion}>
             {parcels.map((parcel) => (
               <ParcelPolygon
@@ -717,6 +776,21 @@ export function MapView() {
               })()}
             </Popup>
           )}
+          {selectedHeatmapPoint && (
+            <Popup
+              position={[selectedHeatmapPoint.latitude, selectedHeatmapPoint.longitude]}
+              className="parcel-popup"
+              eventHandlers={{
+                remove: () => {
+                  setSelectedHeatmapParcelId((currentId) =>
+                    currentId === selectedHeatmapPoint.parcelId ? null : currentId,
+                  )
+                },
+              }}
+            >
+              <HeatmapPopup point={selectedHeatmapPoint} />
+            </Popup>
+          )}
         </MapContainer>
 
         <button
@@ -797,6 +871,12 @@ export function MapView() {
       {parcelsError && (
         <p className="feedback-message feedback-error" role="alert">
           {getErrorMessage(parcelsQueryError, 'Unable to load parcels. Please try again.')}
+        </p>
+      )}
+
+      {heatmapError && (
+        <p className="feedback-message feedback-error" role="alert">
+          {getErrorMessage(heatmapQueryError, 'Unable to load weather risk data. Please try again.')}
         </p>
       )}
 
