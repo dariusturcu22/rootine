@@ -27,6 +27,13 @@ public class AlertSseService {
     emitter.onCompletion(() -> removeEmitter(userId, emitters, emitter));
     emitter.onTimeout(() -> removeEmitter(userId, emitters, emitter));
     emitter.onError(error -> removeEmitter(userId, emitters, emitter));
+    try {
+      emitter.send(SseEmitter.event().comment("connected"));
+    } catch (IOException exception) {
+      LOGGER.warn("Could not open risk-alert stream for user {}", userId, exception);
+      emitter.completeWithError(exception);
+      removeEmitter(userId, emitters, emitter);
+    }
     return emitter;
   }
 

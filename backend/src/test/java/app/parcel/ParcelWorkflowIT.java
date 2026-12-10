@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -166,6 +167,56 @@ class ParcelWorkflowIT extends AbstractIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(replacementRequest)
                 .with(jwt().jwt(token -> token.subject(otherOwnerId.toString()))))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.status").value(404));
+  }
+
+  @Test
+  void deletesOnlyTheAuthenticatedUsersParcel() throws Exception {
+    UUID ownerId = createUser();
+    UUID otherOwnerId = createUser();
+    String request =
+        """
+        {"name":"North field","crop":"potato","geometry":{"type":"Polygon","coordinates":[[[23.59,46.77],[23.60,46.77],[23.60,46.78],[23.59,46.78],[23.59,46.77]]]}}
+        """;
+    String created =
+        mockMvc
+            .perform(
+                post("/parcels")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(request)
+                    .with(jwt().jwt(token -> token.subject(ownerId.toString()))))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    UUID parcelId =
+        com.fasterxml.jackson.databind.json.JsonMapper.builder()
+            .build()
+            .readTree(created)
+            .get("id")
+            .asText()
+            .transform(UUID::fromString);
+
+    mockMvc
+        .perform(
+            delete("/parcels/{id}", parcelId)
+                .with(jwt().jwt(token -> token.subject(otherOwnerId.toString()))))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.status").value(404));
+    assertThat(parcelRepository.findByIdAndOwnerId(parcelId, ownerId)).isPresent();
+
+    mockMvc
+        .perform(
+            delete("/parcels/{id}", parcelId)
+                .with(jwt().jwt(token -> token.subject(ownerId.toString()))))
+        .andExpect(status().isNoContent());
+    assertThat(parcelRepository.findById(parcelId)).isEmpty();
+
+    mockMvc
+        .perform(
+            delete("/parcels/{id}", parcelId)
+                .with(jwt().jwt(token -> token.subject(ownerId.toString()))))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.status").value(404));
   }

@@ -36,8 +36,8 @@ import org.springframework.web.bind.annotation.RestController;
  * Parcels: a crop and a polygon per parcel. A user sees only their own parcels, so every endpoint
  * needs a token.
  *
- * <p>Creation, listing and replacement are implemented for the demo. Other parcel operations remain
- * published as 501 stubs.
+ * <p>Creation, listing, replacement and deletion are implemented for the demo. Getting one parcel
+ * remains a published 501 stub.
  */
 @RestController
 @RequestMapping(path = "/parcels", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -204,17 +204,10 @@ public class ParcelController {
             @Content(
                 mediaType = PROBLEM_JSON,
                 schema = @Schema(implementation = ProblemDetailResponse.class))),
-    @ApiResponse(
-        responseCode = "501",
-        description = "Not implemented yet.",
-        content =
-            @Content(
-                mediaType = PROBLEM_JSON,
-                schema = @Schema(implementation = ProblemDetailResponse.class)))
   })
   @DeleteMapping("/{id}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  public void deleteParcel(@PathVariable UUID id) {
-    throw notImplemented();
+  public void deleteParcel(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+    parcelService.deleteParcel(UUID.fromString(jwt.getSubject()), id);
   }
 }

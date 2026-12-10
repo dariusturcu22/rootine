@@ -62,6 +62,15 @@ public class ParcelService {
     return parcelMapper.toResponse(parcelRepository.save(parcel));
   }
 
+  @Transactional
+  public void deleteParcel(UUID ownerId, UUID parcelId) {
+    Parcel parcel =
+        parcelRepository
+            .findByIdAndOwnerId(parcelId, ownerId)
+            .orElseThrow(ParcelNotFoundException::new);
+    parcelRepository.delete(parcel);
+  }
+
   private Polygon toValidPolygon(app.parcel.dto.PolygonGeometry geometry) {
     if (geometry == null
         || !ParcelMapper.POLYGON_TYPE.equals(geometry.type())
