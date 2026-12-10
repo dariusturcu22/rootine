@@ -1,3 +1,4 @@
+import asyncio
 from datetime import date
 
 import httpx
@@ -464,3 +465,206 @@ def test_live_risk_endpoint_covers_gubler_thomas_and_foliar_wetness():
             body = res.json()
             assert body["level"] == "high"
             assert {d["model"] for d in body["diseases"]} == {"foliar_wetness"}
+
+
+def test_all_weather_rules_populate_concrete_reasons():
+    # Hutton
+    hutton_high = hutton.assess(
+        [
+            _make_day(0, min_temp_c=11.0, hours_rh_ge_90=6),
+            _make_day(1, min_temp_c=11.5, hours_rh_ge_90=7),
+        ]
+    )
+    assert "consecutive days" in hutton_high.reason
+    assert hutton.assess([_make_day(0, min_temp_c=6.0, hours_rh_ge_90=1)]).reason
+
+    # TOMCAST
+    tomcast_high = tomcast.assess(
+        [_make_day(i, wet_hours_count=16, mean_wet_temp=22.0) for i in range(6)]
+    )
+    assert "DSV" in tomcast_high.reason
+    assert (
+        "no sustained"
+        in tomcast.assess([_make_day(0, wet_hours_count=1, mean_wet_temp=10.0)]).reason
+    )
+
+    # Mills
+    mills_high = mills.assess([_make_day(0, wet_hours_count=19, mean_wet_temp=19.0)])
+    assert "19h" in mills_high.reason
+    assert "heavy apple scab infection" in mills_high.reason
+    assert (
+        "no sustained" in mills.assess([_make_day(0, wet_hours_count=1, mean_wet_temp=5.0)]).reason
+    )
+
+    # Spotts
+    spotts_high = spotts.assess([_make_day(0, wet_hours_count=14, mean_wet_temp=22.0)])
+    assert "14h" in spotts_high.reason
+    assert spotts.assess([_make_day(0, wet_hours_count=1, mean_wet_temp=8.0)]).reason
+
+    # Gubler-Thomas
+    gt_high = gubler_thomas.assess(
+        [_make_day(i, max_temp_c=27.0, longest_continuous_temp_21_30=8) for i in range(4)]
+    )
+    assert "21–30 °C" in gt_high.reason
+    assert gubler_thomas.assess(
+        [_make_day(0, max_temp_c=18.0, longest_continuous_temp_21_30=0)]
+    ).reason
+
+    # Foliar wetness
+    fw_high = foliar_wetness.assess(
+        [
+            _make_day(0, wet_hours_count=13, mean_wet_temp=21.0),
+            _make_day(1, wet_hours_count=14, mean_wet_temp=22.0),
+        ]
+    )
+    assert "14h" in fw_high.reason
+    assert (
+        "no sustained"
+        in foliar_wetness.assess([_make_day(0, wet_hours_count=2, mean_wet_temp=8.0)]).reason
+    )
+
+
+def test_live_risk_endpoint_surfaces_plain_text_reason_for_low_and_high():
+    times = [f"2026-06-{10 + d:02d}T{h:02d}:00" for d in range(2) for h in range(24)]
+    dry_payload = {
+        "hourly": {
+            "time": times,
+            "temperature_2m": [16.0] * len(times),
+            "relative_humidity_2m": [45.0] * len(times),
+            "precipitation": [0.0] * len(times),
+        }
+    }
+
+    settings = Settings(ai_mock=True, model_dir=MODEL_DIR)
+    app = create_app(settings)
+    with TestClient(app) as client:
+        app.state.mock = False
+        app.state.weather_client = OpenMeteoClient(
+            http=httpx.AsyncClient(
+                transport=httpx.MockTransport(lambda _req: httpx.Response(200, json=dry_payload))
+            ),
+            retry_delay=0.0,
+        )
+        res = client.post(
+            "/v1/risk",
+            json={"latitude": 46.77, "longitude": 23.59, "crop": "apple"},
+        )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["level"] == "low"
+    assert body["reason"].startswith("Low apple risk")
+    assert "no sustained leaf-wetness period" in body["reason"]
+
+
+@pytest.mark.anyio
+async def test_open_meteo_client_coalesces_concurrent_requests_and_caches_by_rounded_coord():
+    upstream_calls = 0
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal upstream_calls
+        upstream_calls += 1
+        await asyncio.sleep(0.02)
+        return httpx.Response(
+            200,
+            json={
+                "hourly": {
+                    "time": ["2026-06-10T00:00"],
+                    "temperature_2m": [20.0],
+                    "relative_humidity_2m": [80.0],
+                    "precipitation": [0.0],
+                }
+            },
+        )
+
+    transport = httpx.MockTransport(handler)
+    async with httpx.AsyncClient(transport=transport) as http:
+        client = OpenMeteoClient(http=http, cache_ttl=3600, retry_delay=0.0)
+        # 12 concurrent requests across 3 rounded coordinate clusters (4 nearby parcels each)
+        coords = [
+            (46.771, 23.591),
+            (46.772, 23.592),
+            (46.773, 23.593),
+            (46.774, 23.594),
+            (45.651, 25.601),
+            (45.652, 25.602),
+            (45.653, 25.603),
+            (45.654, 25.604),
+            (44.431, 26.101),
+            (44.432, 26.102),
+            (44.433, 26.103),
+            (44.434, 26.104),
+        ]
+        results = await asyncio.gather(*(client.fetch_hourly(lat, lon) for lat, lon in coords))
+        assert len(results) == 12
+        assert upstream_calls == 3
+
+        # Separate replay_date key triggers a new fetch; repeating it hits cache
+        await client.fetch_hourly(46.771, 23.591, replay_date=date(2026, 6, 15))
+        await client.fetch_hourly(46.774, 23.594, replay_date=date(2026, 6, 15))
+        assert upstream_calls == 4
+
+
+@pytest.mark.anyio
+async def test_live_risk_endpoint_concurrent_multi_parcel_polling():
+    upstream_calls = 0
+    times = [f"2026-06-{10 + d:02d}T{h:02d}:00" for d in range(3) for h in range(24)]
+    wet_payload = {
+        "hourly": {
+            "time": times,
+            "temperature_2m": [22.0] * len(times),
+            "relative_humidity_2m": [93.0] * len(times),
+            "precipitation": [0.5] * len(times),
+        }
+    }
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal upstream_calls
+        upstream_calls += 1
+        await asyncio.sleep(0.02)
+        return httpx.Response(200, json=wet_payload)
+
+    settings = Settings(ai_mock=True, model_dir=MODEL_DIR)
+    app = create_app(settings)
+    parcels = [
+        (46.771, 23.591, "tomato"),
+        (46.772, 23.592, "potato"),
+        (46.773, 23.593, "apple"),
+        (46.774, 23.594, "grape"),
+        (45.651, 25.601, "cherry"),
+        (45.652, 25.602, "corn"),
+        (45.653, 25.603, "peach"),
+        (45.654, 25.604, "pepper"),
+        (44.431, 26.101, "strawberry"),
+        (44.432, 26.102, "tomato"),
+        (44.433, 26.103, "apple"),
+        (44.434, 26.104, "grape"),
+    ]
+
+    async with app.router.lifespan_context(app):
+        app.state.mock = False
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as upstream_http:
+            app.state.weather_client = OpenMeteoClient(
+                http=upstream_http, cache_ttl=3600, retry_delay=0.0
+            )
+            transport = httpx.ASGITransport(app=app)
+            async with httpx.AsyncClient(transport=transport, base_url="http://test") as api_client:
+                responses = await asyncio.gather(
+                    *(
+                        api_client.post(
+                            "/v1/risk",
+                            json={"latitude": lat, "longitude": lon, "crop": crop},
+                        )
+                        for lat, lon, crop in parcels
+                    )
+                )
+
+    assert len(responses) == 12
+    assert upstream_calls == 3
+    for (_, _, crop), res in zip(parcels, responses, strict=True):
+        assert res.status_code == 200
+        body = res.json()
+        assert body["crop"] == crop
+        assert body["level"] in {"low", "medium", "high"}
+        assert body["reason"]
+        assert "Mock response" not in body["reason"]
