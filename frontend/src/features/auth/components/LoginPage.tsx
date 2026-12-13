@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
+import { Button, TextField } from '../../../components'
 import { ApiError, login, register, type LoginRequest } from '../../../lib/apiClient'
 import { useAuthStore } from '../store/authStore'
 import { LoginMapBackdrop } from './LoginMapBackdrop'
@@ -84,17 +85,16 @@ export function LoginPage() {
         </p>
 
         <form className="login-form" onSubmit={handleSubmit}>
-          <label>
-            Email
-            <input
-              name="email"
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(event) => setEmail(event.currentTarget.value)}
-            />
-          </label>
+          <TextField
+            autoComplete="email"
+            id="login-email"
+            label="Email"
+            name="email"
+            onChange={(event) => setEmail(event.currentTarget.value)}
+            required
+            type="email"
+            value={email}
+          />
           <label>
             Password
             <LoginPasswordInput
@@ -157,7 +157,7 @@ export function LoginPage() {
               {success}
             </p>
           )}
-          <button type="submit" disabled={isSubmitting}>
+          <Button type="submit" disabled={isSubmitting}>
             {isSubmitting
               ? mode === 'login'
                 ? 'Signing in...'
@@ -165,7 +165,7 @@ export function LoginPage() {
               : mode === 'login'
                 ? 'Sign in'
                 : 'Create account'}
-          </button>
+          </Button>
         </form>
 
         <p className="login-mode-switch">

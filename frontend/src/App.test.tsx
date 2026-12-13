@@ -31,6 +31,14 @@ describe('App', () => {
     expect(screen.queryByLabelText('Map of Romania')).not.toBeInTheDocument()
   })
 
+  it('renders the component gallery on its development-only route', () => {
+    renderApp('/dev/components')
+
+    expect(screen.getByRole('heading', { name: 'Shared components' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Inputs' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Dropdown' })).toBeInTheDocument()
+  })
+
   it('redirects protected deep links to login when unauthenticated', () => {
     renderApp('/risk')
 
