@@ -105,6 +105,26 @@
   gap: 16px;
 }
 
+.login-form .login-remember {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-muted);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.login-form .login-remember input {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--color-green);
+  cursor: pointer;
+}
+
 .login-form label {
   display: grid;
   gap: 7px;

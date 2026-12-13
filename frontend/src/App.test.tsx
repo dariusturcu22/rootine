@@ -54,7 +54,7 @@ describe('App', () => {
   })
 
   it('clears the token and returns to login when signing out', async () => {
-    useAuthStore.getState().setToken('valid-access-token')
+    useAuthStore.getState().setToken('valid-access-token', true)
     const queryClient = new QueryClient()
     queryClient.setQueryData(['parcels'], [{ id: 'user-a-parcel' }])
     renderApp('/', queryClient)
@@ -63,6 +63,7 @@ describe('App', () => {
 
     expect(await screen.findByRole('heading', { name: 'Sign in to Rootine' })).toBeInTheDocument()
     expect(useAuthStore.getState().token).toBeNull()
+    expect(window.localStorage.getItem('rootine-access-token')).toBeNull()
     expect(queryClient.getQueryData(['parcels'])).toBeUndefined()
   })
 

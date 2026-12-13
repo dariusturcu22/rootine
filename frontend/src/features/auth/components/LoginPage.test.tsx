@@ -61,10 +61,31 @@ describe('LoginPage authentication', () => {
     await waitFor(() => {
       expect(useAuthStore.getState().token).toBe('new-access-token')
     })
+    expect(window.localStorage.getItem('rootine-access-token')).toBeNull()
     expect(queryClient.getQueryData(['parcels'])).toBeUndefined()
     expect(login).toHaveBeenCalledWith({
       email: 'farmer@example.com',
       password: 'correct-password',
+    })
+  })
+
+  it('persists the token when Keep me signed in is selected', async () => {
+    vi.mocked(login).mockResolvedValue({
+      accessToken: 'remembered-access-token',
+      tokenType: 'Bearer',
+      expiresIn: 3600,
+    })
+
+    renderLoginPage()
+    fireEvent.change(screen.getByLabelText('Email'), {
+      target: { value: 'farmer@example.com' },
+    })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'correct-password' } })
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Keep me signed in' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    await waitFor(() => {
+      expect(window.localStorage.getItem('rootine-access-token')).toBe('remembered-access-token')
     })
   })
 
