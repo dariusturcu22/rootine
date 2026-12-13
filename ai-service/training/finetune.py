@@ -49,18 +49,22 @@ from finetune_data import (  # noqa: E402
     out_of_time,
     split_field_rows,
 )
+from model_setup import (  # noqa: E402
+    DEFAULT_ARCHITECTURE,
+    DEVICES,
+    build_model,
+    pick_device,
+)
 from train import (  # noqa: E402
     IMG_SIZE,
     MEAN,
     STD,
     _sample_seed,
-    build_model,
     export_onnx,
     run_epoch,
     sha256,
 )
 
-from app.inference.classifier import load_labels  # noqa: E402
 from app.inference.preprocess import image_to_tensor, preprocess_image  # noqa: E402
 
 DATASETS = TRAINING_DIR / "datasets"
@@ -87,6 +91,7 @@ class MixedDataset(Dataset):
         self.train = train
         self.min_zoom_scale = args.min_zoom_scale
         self.seed = args.seed
+        self.img_size = args.img_size
         self.epoch = 0
         self.lab_augmentor = FieldAugmentor(bg_prob=LAB_BACKGROUND_PROBABILITY, seed=args.seed)
         self.field_augmentor = FieldAugmentor(bg_prob=0.0, transform_prob=args.field_aug_prob)
@@ -108,9 +113,9 @@ class MixedDataset(Dataset):
     def __getitem__(self, index: int) -> tuple[torch.Tensor, int]:
         raw = (self.roots[self.kinds[index]] / self.paths[index]).read_bytes()
         if self.train:
-            tensor = image_to_tensor(self._augmented(index, raw), IMG_SIZE, MEAN, STD)[0]
+            tensor = image_to_tensor(self._augmented(index, raw), self.img_size, MEAN, STD)[0]
         else:
-            tensor = preprocess_image(raw, IMG_SIZE, MEAN, STD)[0]
+            tensor = preprocess_image(raw, self.img_size, MEAN, STD)[0]
         flip_draw = random.Random(_sample_seed(self.seed, self.epoch, index)).random()
         if self.train and flip_draw < FLIP_PROBABILITY:
             tensor = tensor[:, :, ::-1].copy()
@@ -148,6 +153,9 @@ def validation_loader(
 
 
 def build_data(args: argparse.Namespace) -> Data:
+    # Imported here so data loader workers never load ONNX Runtime, which crashed on macOS.
+    from app.inference.classifier import load_labels
+
     labels = sorted(load_labels(MODEL_DIR / "labels.csv"), key=lambda label: label.class_id)
     field_train, field_val = split_field_rows(
         pd.read_csv(args.field_manifest), args.val_fold, args.holdout_source
@@ -220,7 +228,8 @@ def load_checkpoint(path: Path, device: torch.device) -> tuple[nn.Module, dict]:
     checkpoint = torch.load(path, map_location=device, weights_only=True)
     if len(checkpoint["classes"]) != CLASS_COUNT:
         raise SystemExit(f"{path} has {len(checkpoint['classes'])} classes, expected {CLASS_COUNT}")
-    model = build_model(CLASS_COUNT).to(device)
+    architecture = checkpoint.get("arch", DEFAULT_ARCHITECTURE)
+    model = build_model(CLASS_COUNT, architecture, pretrained=False).to(device)
     model.load_state_dict(checkpoint["state_dict"])
     return model, checkpoint
 
@@ -264,7 +273,8 @@ def train_loop(
             checkpoint = {
                 "state_dict": model.state_dict(),
                 "classes": classes,
-                "img_size": IMG_SIZE,
+                "arch": args.arch,
+                "img_size": args.img_size,
             }
             torch.save(checkpoint, out / "best.pt")
         elif best is not None and epoch - best_epoch >= args.patience:
@@ -288,6 +298,9 @@ def parse_args() -> argparse.Namespace:
         "--field-manifest", type=Path, default=DATASETS / "field_train_manifest.csv"
     )
     parser.add_argument("--field-root", type=Path, default=DATASETS)
+    parser.add_argument(
+        "--img-size", type=int, default=None, help="default: the size of --init-weights"
+    )
     parser.add_argument("--val-fold", type=int, default=None)
     parser.add_argument("--holdout-source", default=None)
     parser.add_argument("--field-fraction", type=float, default=0.3)
@@ -303,7 +316,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--field-aug-prob", type=float, default=0.4)
     parser.add_argument("--max-lab-drop", type=float, default=0.05)
     parser.add_argument("--num-workers", type=int, default=2)
-    parser.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda"])
+    parser.add_argument("--device", default="auto", choices=DEVICES)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output-dir", type=Path, default=None)
     return parser.parse_args()
@@ -314,13 +327,14 @@ def main() -> None:
     random.seed(args.seed)
     np.random.seed(args.seed)
     torch.manual_seed(args.seed)
-    requested = "cuda" if torch.cuda.is_available() else "cpu"
-    device = torch.device(requested if args.device == "auto" else args.device)
+    device = pick_device(args.device)
     out = args.output_dir or MODEL_DIR / f"outputs_finetune_{args.name}"
     out.mkdir(parents=True, exist_ok=True)
 
-    data = build_data(args)
     model, checkpoint = load_checkpoint(args.init_weights, device)
+    args.arch = checkpoint.get("arch", DEFAULT_ARCHITECTURE)
+    args.img_size = args.img_size or checkpoint.get("img_size", IMG_SIZE)
+    data = build_data(args)
     history, best, best_epoch = train_loop(model, data, args, device, out, checkpoint["classes"])
     (out / "history.json").write_text(json.dumps(history, indent=2) + "\n", encoding="utf-8")
     if best is None:
