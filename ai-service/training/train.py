@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Train MobileNetV3-Large on the Tomato & Potato splits.
+"""Train a backbone (MobileNetV3-Large by default) on the PlantVillage splits.
 
 Trains with class-weighted CrossEntropyLoss, early-stops on validation macro F1,
 evaluates the best checkpoint on the test split per class, and exports ONNX
@@ -10,6 +10,7 @@ Run from the ai-service folder:
   python training/train.py --epochs 12 --device cuda                     # full run
   python training/train.py --field-aug --epochs 12 --device cuda         # field-aug run
   python training/train.py --splits training/datasets/splits_all_38c.csv --expected-classes 38
+  python training/train.py --arch convnext_tiny --img-size 288    # another backbone and size
 """
 
 import argparse
@@ -23,13 +24,11 @@ from pathlib import Path
 
 import numpy as np
 import onnx
-import onnxruntime as ort
 import pandas as pd
 import torch
 import torch.nn as nn
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix, f1_score
 from torch.utils.data import DataLoader, Dataset
-from torchvision import models
 
 # Same preprocessing code path as inference.
 AI_SERVICE_DIR = Path(__file__).resolve().parents[1]
@@ -39,6 +38,12 @@ from app.inference.preprocess import preprocess_image  # noqa: E402
 TRAINING_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(TRAINING_DIR))
 from augmentations import FieldAugmentor, augment_image_bytes  # noqa: E402
+from model_setup import (  # noqa: E402
+    DEFAULT_ARCHITECTURE,
+    DEVICES,
+    build_model,
+    pick_device,
+)
 
 IMG_SIZE = 224
 MEAN = [0.485, 0.456, 0.406]
@@ -87,12 +92,14 @@ class LeafDataset(Dataset):
         augment=False,
         field_augmentor: FieldAugmentor | None = None,
         seed: int = 42,
+        img_size: int = IMG_SIZE,
     ):
         self.paths = [Path(data_root) / p for p in df[path_col]]
         self.targets = df["target"].tolist()
         self.augment = augment
         self.field_augmentor = field_augmentor
         self.seed = seed
+        self.img_size = img_size
         self.epoch = 0
 
     def set_epoch(self, epoch: int) -> None:
@@ -112,7 +119,7 @@ class LeafDataset(Dataset):
         else:
             image_bytes = raw_bytes
 
-        tensor = preprocess_image(image_bytes, IMG_SIZE, MEAN, STD)[0]
+        tensor = preprocess_image(image_bytes, self.img_size, MEAN, STD)[0]
         if self.augment and random.random() < 0.5:
             # Horizontal flip. Per-channel normalisation commutes with flipping, so this
             # equals flipping before normalisation.
@@ -120,15 +127,10 @@ class LeafDataset(Dataset):
         return torch.from_numpy(tensor), self.targets[i]
 
 
-def build_model(num_classes):
-    model = models.mobilenet_v3_large(weights=models.MobileNet_V3_Large_Weights.DEFAULT)
-    model.classifier[-1] = nn.Linear(model.classifier[-1].in_features, num_classes)
-    return model
-
-
 def run_epoch(model, loader, criterion, optimizer, device, frozen=False):
     training = optimizer is not None
-    use_amp = device.type == "cuda"
+    use_amp = device.type in ("cuda", "xpu")
+    scaler = torch.amp.GradScaler(device.type if use_amp else "cpu", enabled=use_amp)
     model.train(training)
     if frozen:
         model.features.eval()  # keep BatchNorm statistics fixed while the backbone is frozen
@@ -138,13 +140,14 @@ def run_epoch(model, loader, criterion, optimizer, device, frozen=False):
         for step, (x, y) in enumerate(loader, start=1):
             x = x.to(device, non_blocking=use_amp)
             y = y.to(device, non_blocking=use_amp)
-            with torch.amp.autocast("cuda", enabled=use_amp):
+            with torch.amp.autocast(device.type if use_amp else "cpu", enabled=use_amp):
                 logits = model(x)
                 loss = criterion(logits, y)
             if training:
                 optimizer.zero_grad()
-                loss.backward()
-                optimizer.step()
+                scaler.scale(loss).backward()
+                scaler.step(optimizer)
+                scaler.update()
                 if step % 200 == 0 or step == total_batches:
                     print(
                         f"  train batch {step}/{total_batches} "
@@ -170,7 +173,7 @@ def sha256(path):
 
 def export_onnx(model, out_path, sample_batch):
     model = model.eval().cpu()
-    dummy = torch.randn(1, 3, IMG_SIZE, IMG_SIZE)
+    dummy = torch.randn(1, *sample_batch.shape[1:])
     torch.onnx.export(
         model,
         dummy,
@@ -185,6 +188,11 @@ def export_onnx(model, out_path, sample_batch):
 
     with torch.no_grad():
         torch_out = model(sample_batch).numpy()
+    # Imported here because data loader workers import this module, and ONNX Runtime's
+    # telemetry thread crashed one of them on macOS.
+    import onnxruntime as ort
+
+    ort.disable_telemetry_events()
     session = ort.InferenceSession(out_path, providers=["CPUExecutionProvider"])
     onnx_out = session.run(None, {"input": sample_batch.numpy()})[0]
     max_diff = float(np.abs(torch_out - onnx_out).max())
@@ -204,6 +212,8 @@ def main():
         "--output-dir", default=str(AI_SERVICE_DIR / "models" / "plant-v1" / "outputs")
     )
     parser.add_argument("--expected-classes", type=int, default=38)
+    parser.add_argument("--arch", default=DEFAULT_ARCHITECTURE, help="or timm:<name>")
+    parser.add_argument("--img-size", type=int, default=IMG_SIZE)
     parser.add_argument("--epochs", type=int, default=12)
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--lr", type=float, default=1e-3)
@@ -212,8 +222,9 @@ def main():
         "--freeze-epochs", type=int, default=2, help="train only the head for N epochs"
     )
     parser.add_argument("--num-workers", type=int, default=2)
+    parser.add_argument("--max-minutes", type=float, default=None, help="stop training in time")
     parser.add_argument("--max-per-class", type=int, default=0, help="0 = use all (smoke tests)")
-    parser.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda"])
+    parser.add_argument("--device", default="auto", choices=DEVICES)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument(
         "--field-aug",
@@ -231,9 +242,7 @@ def main():
     random.seed(args.seed)
     np.random.seed(args.seed)
     torch.manual_seed(args.seed)
-    device = torch.device(
-        ("cuda" if torch.cuda.is_available() else "cpu") if args.device == "auto" else args.device
-    )
+    device = pick_device(args.device)
     out = Path(args.output_dir)
     out.mkdir(parents=True, exist_ok=True)
 
@@ -289,6 +298,7 @@ def main():
         augment=True,
         field_augmentor=field_augmentor,
         seed=args.seed,
+        img_size=args.img_size,
     )
     loader_generator = torch.Generator()
     loader_generator.manual_seed(args.seed)
@@ -302,12 +312,16 @@ def main():
             generator=loader_generator,
         ),
         "val": DataLoader(
-            LeafDataset(splits["val"], args.data_root, path_col, seed=args.seed),
+            LeafDataset(
+                splits["val"], args.data_root, path_col, seed=args.seed, img_size=args.img_size
+            ),
             batch_size=args.batch_size,
             num_workers=args.num_workers,
         ),
         "test": DataLoader(
-            LeafDataset(splits["test"], args.data_root, path_col, seed=args.seed),
+            LeafDataset(
+                splits["test"], args.data_root, path_col, seed=args.seed, img_size=args.img_size
+            ),
             batch_size=args.batch_size,
             num_workers=args.num_workers,
         ),
@@ -326,11 +340,12 @@ def main():
     criterion = nn.CrossEntropyLoss(weight=weights)
 
     # ---- Model ----
-    model = build_model(len(classes)).to(device)
+    model = build_model(len(classes), args.arch).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs)
 
     best_f1, best_epoch, history = -1.0, -1, []
+    started = time.time()
     for epoch in range(args.epochs):
         train_dataset.set_epoch(epoch)
         frozen = epoch < args.freeze_epochs
@@ -363,11 +378,20 @@ def main():
         if va_f1 > best_f1:
             best_f1, best_epoch = va_f1, epoch + 1
             torch.save(
-                {"state_dict": model.state_dict(), "classes": classes, "img_size": IMG_SIZE},
+                {
+                    "state_dict": model.state_dict(),
+                    "classes": classes,
+                    "arch": args.arch,
+                    "img_size": args.img_size,
+                },
                 out / "best.pt",
             )
         elif epoch + 1 - best_epoch >= args.patience:
             print(f"Early stopping at epoch {epoch + 1} (best epoch {best_epoch})")
+            break
+        next_end = time.time() - started + (time.time() - t0)
+        if args.max_minutes is not None and next_end > args.max_minutes * 60:
+            print(f"Time limit reached after epoch {epoch + 1}")
             break
 
     (out / "history.json").write_text(json.dumps(history, indent=2))
@@ -404,6 +428,8 @@ def main():
 
     metrics = {
         "best_epoch": best_epoch,
+        "arch": args.arch,
+        "img_size": args.img_size,
         "field_aug": bool(args.field_aug),
         "test_accuracy": float(accuracy_score(t, p)),
         "test_macro_f1": float(f1_score(t, p, average="macro")),
@@ -422,7 +448,7 @@ def main():
         "onnx_file": str(onnx_path),
         "onnx_sha256": sha256(onnx_path),
         "onnx_max_diff_vs_pytorch": max_diff,
-        "input_shape": ["batch", 3, IMG_SIZE, IMG_SIZE],
+        "input_shape": ["batch", 3, args.img_size, args.img_size],
         "output_shape": ["batch", len(classes)],
         "opset": 17,
         "classes": classes,

@@ -270,6 +270,17 @@ Training dependencies (torch and others) are separate and are not needed to run 
 pip install -r training/requirements-train.txt
 ```
 
+Compare models (from `ai-service/`, needs the training dependencies and the field photos):
+
+```bash
+python training/train_here.py --jobs effv2s-1k-384 --max-hours 4
+python training/collect_results.py
+python training/report_charts.py
+```
+
+The first command trains, calibrates and tests the named models. It trains a base model first
+unless the results folder already has one.
+
 ## Common problems on Windows
 
 | Problem | Fix |

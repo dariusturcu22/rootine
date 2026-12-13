@@ -1,0 +1,18 @@
+{
+  "model_file": "model.onnx",
+  "input_size": 384,
+  "threads": "default",
+  "runs": 100,
+  "model_mb": 77.0,
+  "inference": {
+    "p50_ms": 25.5,
+    "p95_ms": 27.1,
+    "max_ms": 27.9
+  },
+  "with_preprocessing": {
+    "p50_ms": 111.9,
+    "p95_ms": 114.4,
+    "max_ms": 115.7
+  },
+  "peak_memory_mb": 424.0
+}
