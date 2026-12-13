@@ -1,0 +1,730 @@
+[
+  {
+    "key": "v0.3.1-224",
+    "model": "MobileNetV3-Large",
+    "size": 224,
+    "weights": "ImageNet-1k",
+    "round": "current",
+    "machine": "Mac",
+    "validation_macro_f1": 0.7917,
+    "best_epoch": 7,
+    "field": {
+      "photos": 1291,
+      "accuracy": 0.8482,
+      "macro_f1": 0.7817,
+      "crop_unknown_accuracy": 0.8025,
+      "calibration_error": 0.0269,
+      "wrong_crop_detected": 0.9884,
+      "per_crop_accuracy": {
+        "apple": 0.8926,
+        "corn": 0.7532,
+        "grape": 0.9686,
+        "pepper": 0.8696,
+        "potato": 0.9158,
+        "strawberry": 0.9231,
+        "tomato": 0.7412
+      }
+    },
+    "lab": {
+      "photos": 2000,
+      "accuracy": 0.993,
+      "macro_f1": 0.9915,
+      "crop_unknown_accuracy": 0.992,
+      "calibration_error": 0.0045,
+      "wrong_crop_detected": 0.999,
+      "per_crop_accuracy": {
+        "apple": 0.9942,
+        "cherry": 1.0,
+        "corn": 0.9892,
+        "grape": 1.0,
+        "peach": 1.0,
+        "pepper": 0.9779,
+        "potato": 1.0,
+        "strawberry": 1.0,
+        "tomato": 0.9908
+      }
+    },
+    "speed": {
+      "model_mb": 16.2,
+      "one_thread_ms": 77.2,
+      "all_threads_ms": 80.2,
+      "peak_memory_mb": 311.7
+    }
+  },
+  {
+    "key": "mobilenet-288-r1",
+    "model": "MobileNetV3-Large",
+    "size": 288,
+    "weights": "ImageNet-1k",
+    "round": "1",
+    "machine": "Mac",
+    "validation_macro_f1": 0.7947,
+    "best_epoch": 4,
+    "field": {
+      "photos": 1291,
+      "accuracy": 0.8273,
+      "macro_f1": 0.7664,
+      "crop_unknown_accuracy": 0.7839,
+      "calibration_error": 0.0839,
+      "wrong_crop_detected": 0.9783,
+      "per_crop_accuracy": {
+        "apple": 0.8725,
+        "corn": 0.7089,
+        "grape": 0.9596,
+        "pepper": 0.913,
+        "potato": 0.9053,
+        "strawberry": 0.7692,
+        "tomato": 0.7325
+      }
+    },
+    "lab": {
+      "photos": 2000,
+      "accuracy": 0.9925,
+      "macro_f1": 0.9914,
+      "crop_unknown_accuracy": 0.9855,
+      "calibration_error": 0.0042,
+      "wrong_crop_detected": 0.999,
+      "per_crop_accuracy": {
+        "apple": 1.0,
+        "cherry": 1.0,
+        "corn": 0.9785,
+        "grape": 0.9951,
+        "peach": 1.0,
+        "pepper": 1.0,
+        "potato": 1.0,
+        "strawberry": 1.0,
+        "tomato": 0.9885
+      }
+    },
+    "speed": {
+      "model_mb": 16.2,
+      "one_thread_ms": 82.2,
+      "all_threads_ms": 83.5,
+      "peak_memory_mb": 325.0
+    }
+  },
+  {
+    "key": "effv2s-224-r1",
+    "model": "EfficientNetV2-S",
+    "size": 224,
+    "weights": "ImageNet-1k",
+    "round": "1",
+    "machine": "Mac",
+    "validation_macro_f1": 0.8053,
+    "best_epoch": 7,
+    "field": {
+      "photos": 1291,
+      "accuracy": 0.8613,
+      "macro_f1": 0.7949,
+      "crop_unknown_accuracy": 0.8218,
+      "calibration_error": 0.0685,
+      "wrong_crop_detected": 0.9961,
+      "per_crop_accuracy": {
+        "apple": 0.8993,
+        "corn": 0.7943,
+        "grape": 0.9821,
+        "pepper": 0.913,
+        "potato": 0.9316,
+        "strawberry": 0.8462,
+        "tomato": 0.7237
+      }
+    },
+    "lab": {
+      "photos": 2000,
+      "accuracy": 0.992,
+      "macro_f1": 0.9902,
+      "crop_unknown_accuracy": 0.9915,
+      "calibration_error": 0.0044,
+      "wrong_crop_detected": 0.9995,
+      "per_crop_accuracy": {
+        "apple": 0.9942,
+        "cherry": 1.0,
+        "corn": 0.9731,
+        "grape": 1.0,
+        "peach": 1.0,
+        "pepper": 0.9632,
+        "potato": 1.0,
+        "strawberry": 1.0,
+        "tomato": 0.9942
+      }
+    },
+    "speed": {
+      "model_mb": 77.0,
+      "one_thread_ms": 93.0,
+      "all_threads_ms": 90.1,
+      "peak_memory_mb": 390.7
+    }
+  },
+  {
+    "key": "effv2s-288-r1",
+    "model": "EfficientNetV2-S",
+    "size": 288,
+    "weights": "ImageNet-1k",
+    "round": "1",
+    "machine": "Mac",
+    "validation_macro_f1": 0.83,
+    "best_epoch": 6,
+    "field": {
+      "photos": 1291,
+      "accuracy": 0.8722,
+      "macro_f1": 0.8052,
+      "crop_unknown_accuracy": 0.8304,
+      "calibration_error": 0.0529,
+      "wrong_crop_detected": 0.9876,
+      "per_crop_accuracy": {
+        "apple": 0.906,
+        "corn": 0.7911,
+        "grape": 0.991,
+        "pepper": 0.913,
+        "potato": 0.9421,
+        "strawberry": 0.9231,
+        "tomato": 0.7588
+      }
+    },
+    "lab": {
+      "photos": 2000,
+      "accuracy": 0.994,
+      "macro_f1": 0.9932,
+      "crop_unknown_accuracy": 0.9935,
+      "calibration_error": 0.0035,
+      "wrong_crop_detected": 0.9995,
+      "per_crop_accuracy": {
+        "apple": 0.9942,
+        "cherry": 1.0,
+        "corn": 0.9839,
+        "grape": 1.0,
+        "peach": 1.0,
+        "pepper": 0.9779,
+        "potato": 1.0,
+        "strawberry": 1.0,
+        "tomato": 0.9942
+      }
+    },
+    "speed": {
+      "model_mb": 77.0,
+      "one_thread_ms": 106.1,
+      "all_threads_ms": 97.4,
+      "peak_memory_mb": 404.6
+    }
+  },
+  {
+    "key": "convnext-224-r1",
+    "model": "ConvNeXt-Tiny",
+    "size": 224,
+    "weights": "ImageNet-1k",
+    "round": "1",
+    "machine": "Mac",
+    "validation_macro_f1": 0.783,
+    "best_epoch": 8,
+    "field": {
+      "photos": 1291,
+      "accuracy": 0.8536,
+      "macro_f1": 0.796,
+      "crop_unknown_accuracy": 0.8102,
+      "calibration_error": 0.0708,
+      "wrong_crop_detected": 0.9899,
+      "per_crop_accuracy": {
+        "apple": 0.906,
+        "corn": 0.7627,
+        "grape": 0.9552,
+        "pepper": 1.0,
+        "potato": 0.9211,
+        "strawberry": 0.9231,
+        "tomato": 0.7368
+      }
+    },
+    "lab": {
+      "photos": 2000,
+      "accuracy": 0.9895,
+      "macro_f1": 0.9885,
+      "crop_unknown_accuracy": 0.9885,
+      "calibration_error": 0.0052,
+      "wrong_crop_detected": 0.9995,
+      "per_crop_accuracy": {
+        "apple": 0.9942,
+        "cherry": 1.0,
+        "corn": 0.9785,
+        "grape": 1.0,
+        "peach": 1.0,
+        "pepper": 0.9706,
+        "potato": 1.0,
+        "strawberry": 1.0,
+        "tomato": 0.9861
+      }
+    },
+    "speed": {
+      "model_mb": 106.3,
+      "one_thread_ms": 116.3,
+      "all_threads_ms": 96.6,
+      "peak_memory_mb": 444.2
+    }
+  },
+  {
+    "key": "convnext-288-r1",
+    "model": "ConvNeXt-Tiny",
+    "size": 288,
+    "weights": "ImageNet-1k",
+    "round": "1",
+    "machine": "Mac",
+    "validation_macro_f1": 0.7787,
+    "best_epoch": 7,
+    "field": {
+      "photos": 1291,
+      "accuracy": 0.8637,
+      "macro_f1": 0.7997,
+      "crop_unknown_accuracy": 0.8218,
+      "calibration_error": 0.0636,
+      "wrong_crop_detected": 0.9899,
+      "per_crop_accuracy": {
+        "apple": 0.9262,
+        "corn": 0.7785,
+        "grape": 0.9776,
+        "pepper": 0.8696,
+        "potato": 0.8947,
+        "strawberry": 0.9231,
+        "tomato": 0.7588
+      }
+    },
+    "lab": {
+      "photos": 2000,
+      "accuracy": 0.9915,
+      "macro_f1": 0.9908,
+      "crop_unknown_accuracy": 0.9905,
+      "calibration_error": 0.0056,
+      "wrong_crop_detected": 0.998,
+      "per_crop_accuracy": {
+        "apple": 0.9942,
+        "cherry": 1.0,
+        "corn": 0.9892,
+        "grape": 1.0,
+        "peach": 1.0,
+        "pepper": 0.9706,
+        "potato": 1.0,
+        "strawberry": 1.0,
+        "tomato": 0.9885
+      }
+    },
+    "speed": {
+      "model_mb": 106.3,
+      "one_thread_ms": 142.8,
+      "all_threads_ms": 108.5,
+      "peak_memory_mb": 459.0
+    }
+  },
+  {
+    "key": "mobilenet-384",
+    "model": "MobileNetV3-Large",
+    "size": 384,
+    "weights": "ImageNet-21k",
+    "round": "2",
+    "machine": "Mac",
+    "validation_macro_f1": 0.8195,
+    "best_epoch": 7,
+    "field": {
+      "photos": 1291,
+      "accuracy": 0.859,
+      "macro_f1": 0.7933,
+      "crop_unknown_accuracy": 0.8048,
+      "calibration_error": 0.0568,
+      "wrong_crop_detected": 0.9915,
+      "per_crop_accuracy": {
+        "apple": 0.9094,
+        "corn": 0.7816,
+        "grape": 0.9552,
+        "pepper": 0.9565,
+        "potato": 0.9316,
+        "strawberry": 0.6154,
+        "tomato": 0.75
+      }
+    },
+    "lab": {
+      "photos": 2000,
+      "accuracy": 0.9865,
+      "macro_f1": 0.9841,
+      "crop_unknown_accuracy": 0.9815,
+      "calibration_error": 0.0066,
+      "wrong_crop_detected": 0.9975,
+      "per_crop_accuracy": {
+        "apple": 0.9942,
+        "cherry": 0.954,
+        "corn": 0.9892,
+        "grape": 0.9902,
+        "peach": 1.0,
+        "pepper": 0.9559,
+        "potato": 1.0,
+        "strawberry": 1.0,
+        "tomato": 0.9861
+      }
+    },
+    "speed": {
+      "model_mb": 16.2,
+      "one_thread_ms": 92.3,
+      "all_threads_ms": 92.0,
+      "peak_memory_mb": 348.4
+    }
+  },
+  {
+    "key": "effv2s-288",
+    "model": "EfficientNetV2-S",
+    "size": 288,
+    "weights": "ImageNet-21k",
+    "round": "2",
+    "machine": "Mac",
+    "validation_macro_f1": 0.8137,
+    "best_epoch": 4,
+    "field": {
+      "photos": 1291,
+      "accuracy": 0.8513,
+      "macro_f1": 0.781,
+      "crop_unknown_accuracy": 0.8125,
+      "calibration_error": 0.0649,
+      "wrong_crop_detected": 0.9907,
+      "per_crop_accuracy": {
+        "apple": 0.8826,
+        "corn": 0.7722,
+        "grape": 0.9686,
+        "pepper": 0.9565,
+        "potato": 0.9368,
+        "strawberry": 1.0,
+        "tomato": 0.7149
+      }
+    },
+    "lab": {
+      "photos": 2000,
+      "accuracy": 0.987,
+      "macro_f1": 0.9843,
+      "crop_unknown_accuracy": 0.9645,
+      "calibration_error": 0.0065,
+      "wrong_crop_detected": 0.998,
+      "per_crop_accuracy": {
+        "apple": 0.9942,
+        "cherry": 1.0,
+        "corn": 0.9677,
+        "grape": 1.0,
+        "peach": 1.0,
+        "pepper": 0.9559,
+        "potato": 1.0,
+        "strawberry": 1.0,
+        "tomato": 0.985
+      }
+    },
+    "speed": {
+      "model_mb": 77.1,
+      "one_thread_ms": 106.3,
+      "all_threads_ms": 98.1,
+      "peak_memory_mb": 406.8
+    }
+  },
+  {
+    "key": "effv2s-384",
+    "model": "EfficientNetV2-S",
+    "size": 384,
+    "weights": "ImageNet-21k",
+    "round": "2",
+    "machine": "Mac",
+    "validation_macro_f1": 0.8405,
+    "best_epoch": 4,
+    "field": {
+      "photos": 1291,
+      "accuracy": 0.866,
+      "macro_f1": 0.7842,
+      "crop_unknown_accuracy": 0.828,
+      "calibration_error": 0.0583,
+      "wrong_crop_detected": 0.9861,
+      "per_crop_accuracy": {
+        "apple": 0.9195,
+        "corn": 0.7975,
+        "grape": 0.9596,
+        "pepper": 1.0,
+        "potato": 0.9474,
+        "strawberry": 0.9231,
+        "tomato": 0.7149
+      }
+    },
+    "lab": {
+      "photos": 2000,
+      "accuracy": 0.9865,
+      "macro_f1": 0.9834,
+      "crop_unknown_accuracy": 0.983,
+      "calibration_error": 0.004,
+      "wrong_crop_detected": 0.9995,
+      "per_crop_accuracy": {
+        "apple": 0.9942,
+        "cherry": 1.0,
+        "corn": 0.9785,
+        "grape": 0.9951,
+        "peach": 1.0,
+        "pepper": 0.9779,
+        "potato": 0.9907,
+        "strawberry": 1.0,
+        "tomato": 0.9804
+      }
+    },
+    "speed": {
+      "model_mb": 77.1,
+      "one_thread_ms": 132.4,
+      "all_threads_ms": 113.0,
+      "peak_memory_mb": 417.0
+    }
+  },
+  {
+    "key": "effv2s-1k-384",
+    "model": "EfficientNetV2-S",
+    "size": 384,
+    "weights": "ImageNet-1k",
+    "round": "2",
+    "machine": "Mac",
+    "validation_macro_f1": 0.8522,
+    "best_epoch": 12,
+    "field": {
+      "photos": 1291,
+      "accuracy": 0.8923,
+      "macro_f1": 0.8251,
+      "crop_unknown_accuracy": 0.8613,
+      "calibration_error": 0.0678,
+      "wrong_crop_detected": 0.9915,
+      "per_crop_accuracy": {
+        "apple": 0.9362,
+        "corn": 0.8133,
+        "grape": 0.9955,
+        "pepper": 0.9565,
+        "potato": 0.9421,
+        "strawberry": 0.9231,
+        "tomato": 0.7939
+      }
+    },
+    "lab": {
+      "photos": 2000,
+      "accuracy": 0.99,
+      "macro_f1": 0.9885,
+      "crop_unknown_accuracy": 0.9895,
+      "calibration_error": 0.0058,
+      "wrong_crop_detected": 0.9995,
+      "per_crop_accuracy": {
+        "apple": 0.9942,
+        "cherry": 1.0,
+        "corn": 0.9731,
+        "grape": 1.0,
+        "peach": 1.0,
+        "pepper": 0.9559,
+        "potato": 1.0,
+        "strawberry": 1.0,
+        "tomato": 0.9908
+      }
+    },
+    "speed": {
+      "model_mb": 77.0,
+      "one_thread_ms": 132.4,
+      "all_threads_ms": 111.9,
+      "peak_memory_mb": 420.8
+    }
+  },
+  {
+    "key": "effv2m-384",
+    "model": "EfficientNetV2-M",
+    "size": 384,
+    "weights": "ImageNet-21k",
+    "round": "2",
+    "machine": "Kaggle",
+    "validation_macro_f1": 0.8407,
+    "best_epoch": 9,
+    "field": {
+      "photos": 1291,
+      "accuracy": 0.8807,
+      "macro_f1": 0.8189,
+      "crop_unknown_accuracy": 0.8513,
+      "calibration_error": 0.068,
+      "wrong_crop_detected": 0.9938,
+      "per_crop_accuracy": {
+        "apple": 0.896,
+        "corn": 0.8101,
+        "grape": 0.991,
+        "pepper": 0.9565,
+        "potato": 0.9632,
+        "strawberry": 0.8462,
+        "tomato": 0.7763
+      }
+    },
+    "lab": {
+      "photos": 2000,
+      "accuracy": 0.9925,
+      "macro_f1": 0.9925,
+      "crop_unknown_accuracy": 0.9915,
+      "calibration_error": 0.0049,
+      "wrong_crop_detected": 0.999,
+      "per_crop_accuracy": {
+        "apple": 0.9942,
+        "cherry": 1.0,
+        "corn": 0.9892,
+        "grape": 1.0,
+        "peach": 1.0,
+        "pepper": 0.9559,
+        "potato": 1.0,
+        "strawberry": 1.0,
+        "tomato": 0.9931
+      }
+    },
+    "speed": {
+      "model_mb": 201.5,
+      "one_thread_ms": 165.0,
+      "all_threads_ms": 149.0,
+      "peak_memory_mb": 548.6
+    }
+  },
+  {
+    "key": "convnext-384",
+    "model": "ConvNeXt-Tiny",
+    "size": 384,
+    "weights": "ImageNet-22k",
+    "round": "2",
+    "machine": "Kaggle",
+    "validation_macro_f1": 0.8691,
+    "best_epoch": 7,
+    "field": {
+      "photos": 1291,
+      "accuracy": 0.8908,
+      "macro_f1": 0.82,
+      "crop_unknown_accuracy": 0.8761,
+      "calibration_error": 0.0636,
+      "wrong_crop_detected": 0.9977,
+      "per_crop_accuracy": {
+        "apple": 0.9362,
+        "corn": 0.8386,
+        "grape": 0.991,
+        "pepper": 0.9565,
+        "potato": 0.9316,
+        "strawberry": 0.9231,
+        "tomato": 0.7632
+      }
+    },
+    "lab": {
+      "photos": 2000,
+      "accuracy": 0.9905,
+      "macro_f1": 0.9888,
+      "crop_unknown_accuracy": 0.987,
+      "calibration_error": 0.0029,
+      "wrong_crop_detected": 0.998,
+      "per_crop_accuracy": {
+        "apple": 1.0,
+        "cherry": 1.0,
+        "corn": 0.9892,
+        "grape": 0.9902,
+        "peach": 0.9933,
+        "pepper": 0.9779,
+        "potato": 1.0,
+        "strawberry": 1.0,
+        "tomato": 0.9873
+      }
+    },
+    "speed": {
+      "model_mb": 106.3,
+      "one_thread_ms": 195.4,
+      "all_threads_ms": 148.1,
+      "peak_memory_mb": 505.7
+    }
+  },
+  {
+    "key": "convnext-small-384",
+    "model": "ConvNeXt-Small",
+    "size": 384,
+    "weights": "ImageNet-22k",
+    "round": "2",
+    "machine": "Colab",
+    "validation_macro_f1": 0.8622,
+    "best_epoch": 7,
+    "field": {
+      "photos": 1291,
+      "accuracy": 0.8978,
+      "macro_f1": 0.8232,
+      "crop_unknown_accuracy": 0.8737,
+      "calibration_error": 0.0714,
+      "wrong_crop_detected": 0.9977,
+      "per_crop_accuracy": {
+        "apple": 0.9463,
+        "corn": 0.8449,
+        "grape": 0.9865,
+        "pepper": 0.9565,
+        "potato": 0.9316,
+        "strawberry": 1.0,
+        "tomato": 0.7807
+      }
+    },
+    "lab": {
+      "photos": 2000,
+      "accuracy": 0.9875,
+      "macro_f1": 0.9878,
+      "crop_unknown_accuracy": 0.978,
+      "calibration_error": 0.008,
+      "wrong_crop_detected": 0.9995,
+      "per_crop_accuracy": {
+        "apple": 1.0,
+        "cherry": 1.0,
+        "corn": 0.9892,
+        "grape": 1.0,
+        "peach": 1.0,
+        "pepper": 0.9044,
+        "potato": 1.0,
+        "strawberry": 1.0,
+        "tomato": 0.9885
+      }
+    },
+    "speed": {
+      "model_mb": 188.9,
+      "one_thread_ms": 269.1,
+      "all_threads_ms": 167.4,
+      "peak_memory_mb": 590.6
+    }
+  },
+  {
+    "key": "plant-dino-392",
+    "model": "DINOv2 ViT-B",
+    "size": 392,
+    "weights": "PlantCLEF 2024 (DINOv2)",
+    "round": "2",
+    "machine": "Kaggle",
+    "validation_macro_f1": 0.8579,
+    "best_epoch": 3,
+    "field": {
+      "photos": 1291,
+      "accuracy": 0.8854,
+      "macro_f1": 0.8401,
+      "crop_unknown_accuracy": 0.8776,
+      "calibration_error": 0.035,
+      "wrong_crop_detected": 0.9992,
+      "per_crop_accuracy": {
+        "apple": 0.9362,
+        "corn": 0.7753,
+        "grape": 0.9955,
+        "pepper": 0.913,
+        "potato": 0.9684,
+        "strawberry": 1.0,
+        "tomato": 0.7851
+      }
+    },
+    "lab": {
+      "photos": 2000,
+      "accuracy": 0.988,
+      "macro_f1": 0.9858,
+      "crop_unknown_accuracy": 0.9865,
+      "calibration_error": 0.008,
+      "wrong_crop_detected": 0.9995,
+      "per_crop_accuracy": {
+        "apple": 0.9942,
+        "cherry": 1.0,
+        "corn": 0.9785,
+        "grape": 1.0,
+        "peach": 0.9933,
+        "pepper": 0.9412,
+        "potato": 1.0,
+        "strawberry": 1.0,
+        "tomato": 0.9885
+      }
+    },
+    "speed": {
+      "model_mb": 330.6,
+      "one_thread_ms": 334.3,
+      "all_threads_ms": 308.5,
+      "peak_memory_mb": 822.8
+    }
+  }
+]
