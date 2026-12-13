@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { Button, Dropdown, Modal, SegmentedSwitch, StatusChip, TextField, Toggle } from './index'
+import { Button, Dropdown, Modal, SegmentedSwitch, StatusChip, TextField, Toggle } from '../index'
 
 function ControlledDropdown({ onChange }: { onChange: (value: string) => void }) {
   const [value, setValue] = useState('north')
