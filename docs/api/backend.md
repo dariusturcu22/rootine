@@ -206,7 +206,7 @@ The polygon must be valid: a closed ring (the first and the last position are th
 
 `PUT` replaces all three fields, so none can be left out. The list has no pagination in Demo 1. Deleting a parcel also deletes its diagnoses and its stored risk results.
 
-Parcel creation, listing and replacement are implemented for the demo. Getting one parcel and deleting a parcel still return 501.
+Parcel creation, listing, replacement and deletion are implemented for the demo. Getting one parcel still returns 501.
 
 Errors:
 
@@ -388,7 +388,7 @@ The `data` object contains:
 | reason | Plain text explanation from the risk result |
 | generatedAt | ISO 8601, in UTC |
 
-The stream remains open until the client disconnects. Reconnecting opens a new stream; previously sent alerts are not returned.
+When the stream opens, the backend sends an SSE comment (`:connected`) so clients can confirm the connection before the first alert. Comments are not alert events and can be ignored. The stream remains open until the client disconnects. Reconnecting opens a new stream; previously sent alerts are not returned.
 
 Errors:
 
