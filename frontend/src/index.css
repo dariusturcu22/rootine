@@ -59,6 +59,12 @@
   --profile-cover-height: 8rem;
   --profile-avatar-size: 7rem;
   --auth-card-width: 21.25rem;
+  --sidebar-width: 12.5rem;
+  --sidebar-avatar-size: 2.25rem;
+  --sidebar-brand-mark-size: 2.25rem;
+  --navigation-icon-size: 1.25rem;
+  --mobile-navigation-height: 4rem;
+  --font-size-navigation-label: 0.72rem;
 }
 
 * {

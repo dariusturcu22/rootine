@@ -3,18 +3,8 @@ import { Button, Toggle } from '../../../components'
 import { useSignOut } from '../../auth/hooks'
 import { useParcels } from '../../maps/api/hooks'
 import { useCurrentUser, useDiagnoses } from '../api/hooks'
+import { getAvatarInitials } from '../utils'
 import './ProfilePage.css'
-
-function getAvatarInitials(email: string): string {
-  const localPart = email.split('@')[0] ?? ''
-  const nameParts = localPart.split(/[._-]+/).filter(Boolean)
-  const initials = nameParts
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? '')
-    .join('')
-
-  return initials || 'U'
-}
 
 function ProfileCover() {
   return (

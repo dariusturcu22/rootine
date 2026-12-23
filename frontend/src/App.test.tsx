@@ -14,6 +14,20 @@ vi.mock('./features/profile/components/ProfilePage', () => ({
   ProfilePage: () => <section aria-label="Profile page" />,
 }))
 
+vi.mock('./features/weather/components/RiskView', () => ({
+  RiskView: () => <section aria-label="Risk page" />,
+}))
+
+vi.mock('./features/alerts/hooks/useAlertStream', () => ({
+  AlertStreamProvider: ({ children }: { children: import('react').ReactNode }) => children,
+  useAlertStream: () => ({
+    status: 'connecting',
+    alerts: [],
+    errorMessage: null,
+    receivedCount: 0,
+  }),
+}))
+
 describe('App', () => {
   afterEach(() => useAuthStore.getState().clear())
 
@@ -63,6 +77,13 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'Sign in to Rootine' })).toBeInTheDocument()
   })
 
+  it('keeps the risk page reachable directly', () => {
+    useAuthStore.getState().setToken('valid-access-token')
+    renderApp('/risk')
+
+    expect(screen.getByLabelText('Risk page')).toBeInTheDocument()
+  })
+
   it('renders the layout after a token is present', () => {
     useAuthStore.getState().setToken('valid-access-token')
     renderApp()
@@ -88,7 +109,7 @@ describe('App', () => {
     useAuthStore.getState().setToken('valid-access-token')
     renderApp()
 
-    fireEvent.click(screen.getByRole('link', { name: 'Profile' }))
+    fireEvent.click(screen.getByRole('link', { name: /Profile: .*Plan unavailable/ }))
 
     expect(screen.getByLabelText('Profile page')).toBeInTheDocument()
   })

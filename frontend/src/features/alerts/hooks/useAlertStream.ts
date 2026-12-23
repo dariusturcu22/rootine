@@ -1,13 +1,23 @@
-import { useEffect, useState } from 'react'
+import {
+  createContext,
+  createElement,
+  useContext,
+  useEffect,
+  useState,
+  type PropsWithChildren,
+} from 'react'
 import { ApiError, openAlertStream, type AlertEvent } from '../../../lib/apiClient'
 
 export type AlertStreamStatus = 'connecting' | 'connected' | 'disconnected' | 'error'
 
-type AlertStreamState = {
+export type AlertStreamState = {
   status: AlertStreamStatus
   alerts: AlertEvent[]
   errorMessage: string | null
+  receivedCount: number
 }
+
+const AlertStreamContext = createContext<AlertStreamState | null>(null)
 
 const reconnectDelayMilliseconds = 3000
 const connectionTimeoutMilliseconds = 10000
@@ -73,10 +83,11 @@ async function readAlertStream(
   }
 }
 
-export function useAlertStream(): AlertStreamState {
+export function useAlertStreamConnection(): AlertStreamState {
   const [status, setStatus] = useState<AlertStreamStatus>('connecting')
   const [alerts, setAlerts] = useState<AlertEvent[]>([])
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [receivedCount, setReceivedCount] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -86,6 +97,7 @@ export function useAlertStream(): AlertStreamState {
     const addAlert = (alert: AlertEvent) => {
       if (!active) return
       setAlerts((currentAlerts) => [alert, ...currentAlerts].slice(0, maximumStoredAlerts))
+      setReceivedCount((currentCount) => currentCount + 1)
     }
 
     const scheduleReconnect = () => {
@@ -142,5 +154,19 @@ export function useAlertStream(): AlertStreamState {
     }
   }, [])
 
-  return { status, alerts, errorMessage }
+  return { status, alerts, errorMessage, receivedCount }
+}
+
+export function AlertStreamProvider({ children }: PropsWithChildren) {
+  const state = useAlertStreamConnection()
+
+  return createElement(AlertStreamContext.Provider, { value: state }, children)
+}
+
+export function useAlertStream(): AlertStreamState {
+  const state = useContext(AlertStreamContext)
+  if (!state) {
+    throw new Error('useAlertStream must be used within AlertStreamProvider.')
+  }
+  return state
 }
