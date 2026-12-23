@@ -79,6 +79,18 @@ The Compose stack routes backend email to the local Mailpit sink; messages are c
 sent to external recipients. Open the Mailpit UI at `http://localhost:8025` to inspect them.
 RabbitMQ retries a failed alert delivery up to three times, then moves it to the
 `rootine.risk-alerts.dead` queue. Inspect the queue in RabbitMQ management at `http://localhost:15672`.
+To send alert emails through Gmail instead, set `MAIL_HOST=smtp.gmail.com`, `MAIL_PORT=587`,
+`MAIL_USERNAME` to your Gmail address, `MAIL_PASSWORD` to a Google App Password,
+`MAIL_SMTP_AUTH=true`, `MAIL_SMTP_STARTTLS_ENABLE=true`, and `MAIL_FROM` to your Gmail address in
+`.env`. Do not use your normal Google password or commit `.env`. Restart the backend with
+`docker compose up -d --force-recreate backend`. For another SMTP provider, use its SMTP host,
+port, authentication and TLS settings. Switching away from Mailpit means emails will no longer be
+captured in the local Mailpit inbox.
+Weather risk refresh runs daily at 06:00 UTC by default. To test sooner, set
+`RISK_REFRESH_CRON=0 * * * * *` in `.env` to refresh every minute, then restart the backend with
+`docker compose up -d --force-recreate backend`. A high-risk result can send another email on each
+refresh, so restore the daily schedule after testing. Emails are sent only when a refresh returns a
+high risk; low or medium results do not send alerts.
 
 Stop everything (data in volumes is kept):
 

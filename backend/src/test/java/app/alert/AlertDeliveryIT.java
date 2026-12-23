@@ -19,17 +19,35 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 class AlertDeliveryIT extends AbstractIntegrationTest {
 
   private static final Duration DEAD_LETTER_TIMEOUT = Duration.ofSeconds(10);
-  private static final String ALERT_EXCHANGE = "rootine.alerts";
-  private static final String ALERT_ROUTING_KEY = "rootine.risk-alert";
-  private static final String DEAD_LETTER_QUEUE = "rootine.risk-alerts.dead";
+  private static final String ALERT_EXCHANGE = "rootine.alerts.test." + UUID.randomUUID();
+  private static final String ALERT_ROUTING_KEY = "rootine.risk-alert.test." + UUID.randomUUID();
+  private static final String ALERT_QUEUE = "rootine.risk-alerts.test." + UUID.randomUUID();
+  private static final String DEAD_LETTER_EXCHANGE =
+      "rootine.alerts.dead.test." + UUID.randomUUID();
+  private static final String DEAD_LETTER_ROUTING_KEY =
+      "rootine.risk-alert.dead.test." + UUID.randomUUID();
+  private static final String DEAD_LETTER_QUEUE =
+      "rootine.risk-alerts.dead.test." + UUID.randomUUID();
 
   @Autowired private RabbitTemplate rabbitTemplate;
   @MockitoBean private JavaMailSender mailSender;
+
+  @DynamicPropertySource
+  static void configureDedicatedAlertQueues(DynamicPropertyRegistry registry) {
+    registry.add("app.alert.exchange", () -> ALERT_EXCHANGE);
+    registry.add("app.alert.routing-key", () -> ALERT_ROUTING_KEY);
+    registry.add("app.alert.queue", () -> ALERT_QUEUE);
+    registry.add("app.alert.dead-letter-exchange", () -> DEAD_LETTER_EXCHANGE);
+    registry.add("app.alert.dead-letter-routing-key", () -> DEAD_LETTER_ROUTING_KEY);
+    registry.add("app.alert.dead-letter-queue", () -> DEAD_LETTER_QUEUE);
+  }
 
   @Test
   void retriesMailFailureThenDeadLettersTheAlert() {
@@ -77,7 +95,7 @@ class AlertDeliveryIT extends AbstractIntegrationTest {
     } finally {
       for (AlertMessage unrelatedMessage : unrelatedMessages) {
         rabbitTemplate.convertAndSend(
-            "rootine.alerts.dead", "rootine.risk-alert.dead", unrelatedMessage);
+            DEAD_LETTER_EXCHANGE, DEAD_LETTER_ROUTING_KEY, unrelatedMessage);
       }
     }
   }
