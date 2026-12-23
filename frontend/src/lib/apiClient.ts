@@ -30,6 +30,20 @@ export function login(request: LoginRequest): Promise<LoginResponse> {
   })
 }
 
+export function requestPasswordReset(email: string): Promise<void> {
+  return apiFetch<void>('/auth/password-reset/request', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  })
+}
+
+export function confirmPasswordReset(token: string, newPassword: string): Promise<void> {
+  return apiFetch<void>('/auth/password-reset/confirm', {
+    method: 'POST',
+    body: JSON.stringify({ token, newPassword }),
+  })
+}
+
 export function getMe(): Promise<User> {
   return apiFetch<User>('/me')
 }
@@ -86,7 +100,12 @@ async function getApiErrorMessage(response: Response): Promise<string> {
 
 export const SESSION_EXPIRED_EVENT = 'rootine:session-expired'
 
-const publicAuthPaths = new Set(['/auth/register', '/auth/login'])
+const publicAuthPaths = new Set([
+  '/auth/register',
+  '/auth/login',
+  '/auth/password-reset/request',
+  '/auth/password-reset/confirm',
+])
 
 function handleUnauthorized(path: string): void {
   if (publicAuthPaths.has(path)) {
@@ -128,7 +147,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     }
     throw new ApiError(response.status, await getApiErrorMessage(response))
   }
-  if (response.status === 204) {
+  if (response.status === 204 || response.status === 202) {
     return undefined as T
   }
   return (await response.json()) as T

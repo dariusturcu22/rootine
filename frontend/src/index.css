@@ -54,6 +54,7 @@
   --shadow-lg: 0 18px 48px rgb(38 51 42 / 20%);
   --focus-ring: 3px solid var(--color-focus);
   --focus-ring-offset: 3px;
+  --auth-card-width: 21.25rem;
 }
 
 * {

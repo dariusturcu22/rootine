@@ -9,6 +9,8 @@ import {
   getParcels,
   login,
   openAlertStream,
+  requestPasswordReset,
+  confirmPasswordReset,
   register,
   SESSION_EXPIRED_EVENT,
 } from './apiClient'
@@ -85,6 +87,41 @@ describe('apiFetch errors', () => {
 })
 
 describe('API authentication', () => {
+  it('requests a password reset with the contract body and no auth token', async () => {
+    let authorization: string | null = 'unset'
+    let requestBody: unknown
+    server.use(
+      http.post('*/api/auth/password-reset/request', async ({ request }) => {
+        authorization = request.headers.get('Authorization')
+        requestBody = await request.json()
+        return new HttpResponse(null, { status: 202 })
+      }),
+    )
+    useAuthStore.getState().setToken('existing-token')
+
+    await expect(requestPasswordReset('farmer@example.com')).resolves.toBeUndefined()
+
+    expect(requestBody).toEqual({ email: 'farmer@example.com' })
+    expect(authorization).toBeNull()
+  })
+
+  it('confirms a password reset with the contract body and no auth token', async () => {
+    let authorization: string | null = 'unset'
+    let requestBody: unknown
+    server.use(
+      http.post('*/api/auth/password-reset/confirm', async ({ request }) => {
+        authorization = request.headers.get('Authorization')
+        requestBody = await request.json()
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    useAuthStore.getState().setToken('existing-token')
+
+    await confirmPasswordReset('single-use-token', 'new-password-123')
+
+    expect(requestBody).toEqual({ token: 'single-use-token', newPassword: 'new-password-123' })
+    expect(authorization).toBeNull()
+  })
 
   it('uses the exact detail from a Problem Details response', async () => {
     const detail = 'Parcel name must be unique.'
