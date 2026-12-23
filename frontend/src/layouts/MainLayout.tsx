@@ -56,6 +56,21 @@ const navigationIconPaths: Record<NavigationIconName, ReactNode> = {
   ),
 }
 
+function RootineBrand() {
+  return (
+    <NavLink className="brand" to="/" aria-label="Rootine home">
+      <span className="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 108 108" role="presentation">
+          <path className="brand-leaf-primary" d="M16 86C15 45 42 12 102 0L17 86Z" />
+          <path className="brand-leaf-secondary" d="M22 87C62 86 91 61 103 2L22 87Z" />
+          <path className="brand-leaf-stem" d="M18 84 0 105" />
+        </svg>
+      </span>
+      <span>Rootine</span>
+    </NavLink>
+  )
+}
+
 function NavigationIcon({ name }: { name: NavigationIconName }) {
   return (
     <svg
@@ -149,6 +164,21 @@ function SidebarProfileChip({ email }: { email?: string }) {
   )
 }
 
+function MobileAccountChip({ email }: { email?: string }) {
+  return (
+    <NavLink
+      aria-label={`Open profile for ${email ?? 'your account'}`}
+      className="mobile-account-chip"
+      title={email}
+      to="/profile"
+    >
+      <span aria-hidden="true">
+        {email ? getAvatarInitials(email) : <NavigationIcon name="profile" />}
+      </span>
+    </NavLink>
+  )
+}
+
 function MainLayoutContent() {
   const signOut = useSignOut()
   const userQuery = useCurrentUser()
@@ -162,16 +192,7 @@ function MainLayoutContent() {
   return (
     <div className="app-shell">
       <aside className="app-sidebar">
-        <NavLink className="brand" to="/" aria-label="Rootine home">
-          <span className="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 108 108" role="presentation">
-              <path className="brand-leaf-primary" d="M16 86C15 45 42 12 102 0L17 86Z" />
-              <path className="brand-leaf-secondary" d="M22 87C62 86 91 61 103 2L22 87Z" />
-              <path className="brand-leaf-stem" d="M18 84 0 105" />
-            </svg>
-          </span>
-          <span>Rootine</span>
-        </NavLink>
+        <RootineBrand />
         <NavigationMenu
           className="primary-nav"
           items={desktopItems}
@@ -188,6 +209,10 @@ function MainLayoutContent() {
           </Button>
         </div>
       </aside>
+      <header className="mobile-header">
+        <RootineBrand />
+        <MobileAccountChip email={userQuery.data?.email} />
+      </header>
       <main className="app-main">
         <Outlet />
       </main>

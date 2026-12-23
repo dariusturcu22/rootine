@@ -88,7 +88,7 @@ describe('App', () => {
     useAuthStore.getState().setToken('valid-access-token')
     renderApp()
 
-    expect(screen.getByText('Rootine')).toBeInTheDocument()
+    expect(screen.getAllByText('Rootine')).toHaveLength(2)
     expect(screen.getByLabelText('Map of Romania')).toBeInTheDocument()
   })
 

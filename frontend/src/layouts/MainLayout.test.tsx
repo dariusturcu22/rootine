@@ -57,6 +57,21 @@ describe('MainLayout navigation', () => {
     expect(await screen.findByText('farmer@example.com')).toBeInTheDocument()
   })
 
+  it('shows the Rootine logo and account initials in the mobile header', async () => {
+    renderLayout()
+
+    const mobileHeader = screen.getByRole('banner')
+
+    expect(within(mobileHeader).getByRole('link', { name: 'Rootine home' })).toHaveAttribute(
+      'href',
+      '/',
+    )
+    const accountLink = await within(mobileHeader).findByRole('link', {
+      name: 'Open profile for farmer@example.com',
+    })
+    expect(within(accountLink).getByText('F')).toBeInTheDocument()
+  })
+
   it('shows four mobile destinations and reserves an empty alerts badge slot', () => {
     renderLayout('/alerts')
 
