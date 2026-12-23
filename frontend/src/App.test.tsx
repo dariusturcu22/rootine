@@ -31,6 +31,20 @@ describe('App', () => {
     expect(screen.queryByLabelText('Map of Romania')).not.toBeInTheDocument()
   })
 
+  it('renders the public forgot-password route', () => {
+    renderApp('/forgot-password')
+
+    expect(screen.getByRole('heading', { name: 'Reset your password' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Email')).toBeInTheDocument()
+  })
+
+  it('renders the public reset-password route with a URL token', () => {
+    renderApp('/reset-password?token=single-use-token')
+
+    expect(screen.getByRole('heading', { name: 'Choose a new password' })).toBeInTheDocument()
+    expect(screen.getByLabelText('New password')).toBeInTheDocument()
+  })
+
   it('renders the component gallery on its development-only route', () => {
     renderApp('/dev/components')
 
@@ -54,7 +68,7 @@ describe('App', () => {
   })
 
   it('clears the token and returns to login when signing out', async () => {
-    useAuthStore.getState().setToken('valid-access-token', true)
+    useAuthStore.getState().setToken('valid-access-token')
     const queryClient = new QueryClient()
     queryClient.setQueryData(['parcels'], [{ id: 'user-a-parcel' }])
     renderApp('/', queryClient)
@@ -63,7 +77,6 @@ describe('App', () => {
 
     expect(await screen.findByRole('heading', { name: 'Sign in to Rootine' })).toBeInTheDocument()
     expect(useAuthStore.getState().token).toBeNull()
-    expect(window.localStorage.getItem('rootine-access-token')).toBeNull()
     expect(queryClient.getQueryData(['parcels'])).toBeUndefined()
   })
 

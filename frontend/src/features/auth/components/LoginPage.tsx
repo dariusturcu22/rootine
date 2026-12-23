@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { ApiError, login, register, type LoginRequest } from '../../../lib/apiClient'
 import { useAuthStore } from '../store/authStore'
 import { AuthCard } from './AuthCard'
-import { getPasswordStrength, PASSWORD_MIN_LENGTH } from './passwordStrengthUtils'
+import { PASSWORD_MIN_LENGTH } from './passwordStrengthUtils'
 import { RegisterForm } from './RegisterForm'
 import { SignInForm } from './SignInForm'
 
@@ -37,11 +37,6 @@ export function LoginPage() {
       return
     }
 
-    if (mode === 'register' && getPasswordStrength(password).level === 'weak') {
-      setError('Choose a medium or strong password to continue.')
-      return
-    }
-
     setIsSubmitting(true)
     const credentials: LoginRequest = { email, password }
 
@@ -57,7 +52,7 @@ export function LoginPage() {
 
       const response = await login(credentials)
       queryClient.clear()
-      setToken(response.accessToken, keepSignedIn)
+      setToken(response.accessToken)
       navigate('/', { replace: true })
     } catch (authError) {
       setError(getAuthErrorMessage(authError, mode))

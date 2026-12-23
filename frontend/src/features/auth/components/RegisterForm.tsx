@@ -34,6 +34,7 @@ export function RegisterForm({
         label="Email"
         name="email"
         onChange={(event) => onEmailChange(event.currentTarget.value)}
+        placeholder="you@example.com"
         required
         type="email"
         value={email}
@@ -45,6 +46,7 @@ export function RegisterForm({
           id="register-password"
           name="password"
           onChange={onPasswordChange}
+          placeholder="At least 8 characters"
           value={password}
         />
       </label>
@@ -56,6 +58,7 @@ export function RegisterForm({
           id="confirm-password"
           name="confirmPassword"
           onChange={onConfirmPasswordChange}
+          placeholder="Type it again"
           value={confirmPassword}
         />
       </label>

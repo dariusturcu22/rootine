@@ -146,6 +146,8 @@ export const handlers: RequestHandler[] = [
   http.post('*/api/auth/login', () =>
     HttpResponse.json({ accessToken: 'demo-access-token', tokenType: 'Bearer', expiresIn: 3600 }),
   ),
+  http.post('*/api/auth/password-reset/request', () => new HttpResponse(null, { status: 202 })),
+  http.post('*/api/auth/password-reset/confirm', () => new HttpResponse(null, { status: 204 })),
   http.get('*/api/crops', () => HttpResponse.json(crops)),
   http.get('*/api/risk/heatmap', () => HttpResponse.json(heatmapPoints)),
   http.get('*/api/parcels/:id/risk', ({ params }) => {

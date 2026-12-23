@@ -1,4 +1,5 @@
 import type { FormEventHandler } from 'react'
+import { Link } from 'react-router'
 import { Button, TextField } from '../../../components'
 import { LoginPasswordInput } from './LoginPasswordInput'
 
@@ -35,6 +36,7 @@ export function SignInForm({
         label="Email"
         name="email"
         onChange={(event) => onEmailChange(event.currentTarget.value)}
+        placeholder="you@example.com"
         required
         type="email"
         value={email}
@@ -46,18 +48,24 @@ export function SignInForm({
           id="login-password"
           name="password"
           onChange={onPasswordChange}
+          placeholder="Your password"
           value={password}
         />
       </label>
-      <label className="login-remember">
-        <input
-          checked={keepSignedIn}
-          disabled={isSubmitting}
-          onChange={(event) => onKeepSignedInChange(event.currentTarget.checked)}
-          type="checkbox"
-        />
-        <span>Keep me signed in</span>
-      </label>
+      <div className="login-options">
+        <label className="login-remember">
+          <input
+            checked={keepSignedIn}
+            disabled={isSubmitting}
+            onChange={(event) => onKeepSignedInChange(event.currentTarget.checked)}
+            type="checkbox"
+          />
+          <span>Keep me signed in</span>
+        </label>
+        <Link className="login-forgot-password" to="/forgot-password">
+          Forgot password?
+        </Link>
+      </div>
       {error && (
         <p className="login-error" role="alert">
           {error}

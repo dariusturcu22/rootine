@@ -3,9 +3,11 @@
   isolation: isolate;
   display: grid;
   min-height: 100vh;
-  overflow: hidden;
+  min-height: 100svh;
+  overflow-x: hidden;
+  overflow-y: auto;
   place-items: center;
-  padding: 24px;
+  padding: var(--space-6);
   background: var(--color-surface);
 }
 
@@ -69,19 +71,19 @@
   position: relative;
   z-index: 1;
   display: grid;
-  width: min(100%, 440px);
-  gap: 16px;
-  padding: clamp(24px, 5vw, 40px);
+  width: min(100%, var(--auth-card-width));
+  gap: var(--space-3);
+  padding: var(--space-6);
   border: 1px solid color-mix(in srgb, var(--color-bark) 13%, transparent);
-  border-radius: 20px;
+  border-radius: var(--radius-xl);
   background: var(--color-surface);
-  box-shadow: 0 12px 32px color-mix(in srgb, var(--color-ink) 9%, transparent);
+  box-shadow: var(--shadow-md);
 }
 
 .login-card .eyebrow {
   margin: 0;
   color: var(--color-bark);
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 0.12em;
 }
@@ -89,34 +91,48 @@
 .login-card h1 {
   margin: -8px 0 0;
   color: var(--color-green);
-  font-size: clamp(1.7rem, 5vw, 2.15rem);
+  font-size: 1.5rem;
   font-weight: 800;
   letter-spacing: -0.045em;
+  line-height: 1.15;
 }
 
 .login-description {
-  margin: -8px 0 4px;
+  margin: -6px 0 0;
   color: var(--color-muted);
+  font-size: 0.88rem;
   line-height: 1.5;
 }
 
 .login-form {
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
+}
+
+.login-form > .button {
+  width: 100%;
+}
+
+.login-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
 }
 
 .login-form .login-remember {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   color: var(--color-muted);
-  font-size: 0.84rem;
+  font-size: 0.76rem;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .login-form .login-remember input {
-  width: 16px;
-  height: 16px;
+  width: 1rem;
+  height: 1rem;
   flex: none;
   min-height: 0;
   margin: 0;
@@ -135,14 +151,28 @@
 
 .login-form input {
   width: 100%;
-  min-height: 44px;
-  padding: 10px 12px;
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--color-surface);
   color: var(--color-ink);
   font: inherit;
   font-weight: 500;
+}
+
+.login-forgot-password {
+  color: var(--color-green);
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-align: right;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.login-forgot-password:hover {
+  color: var(--color-green-dark);
+  text-decoration: underline;
 }
 
 .password-input-wrap {
@@ -226,11 +256,29 @@
   justify-content: space-between;
 }
 
+.password-strength-meter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .password-strength-track {
+  flex: 1;
   height: 6px;
   overflow: hidden;
   border-radius: 999px;
   background: var(--color-border);
+}
+
+.password-strength-meter > span {
+  color: var(--color-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.password-strength-compact .password-strength-hint {
+  display: none;
 }
 
 .password-strength-fill {
@@ -272,15 +320,20 @@
   font-weight: 700;
 }
 
+.login-error a {
+  color: inherit;
+  text-decoration: underline;
+}
+
 .login-success {
   margin: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  background: var(--color-page);
-  color: var(--color-green);
-  font-size: 0.9rem;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-risk-low-surface);
+  color: var(--color-risk-low-text);
+  font-size: 0.8rem;
   font-weight: 700;
+  line-height: 1.45;
 }
 
 .login-mode-switch {
@@ -289,6 +342,7 @@
   text-align: center;
 }
 
+.login-mode-switch a,
 .login-mode-switch button {
   padding: 0;
   border: 0;
@@ -298,8 +352,40 @@
   cursor: pointer;
 }
 
+.login-mode-switch a {
+  text-decoration: none;
+}
+
+.login-mode-switch a:hover {
+  color: var(--color-green-dark);
+  text-decoration: underline;
+}
+
 .login-mode-switch button:disabled {
   cursor: wait;
+}
+
+@media (max-width: 480px) {
+  .login-page {
+    padding: var(--space-4);
+  }
+
+  .login-card {
+    gap: var(--space-3);
+    padding: var(--space-5);
+  }
+
+  .login-card h1 {
+    font-size: 1.45rem;
+  }
+
+  .login-form {
+    gap: var(--space-3);
+  }
+
+  .login-options {
+    flex-wrap: wrap;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

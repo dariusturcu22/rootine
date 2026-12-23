@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore } from '../store/authStore'
 import { ApiError, login, register } from '../../../lib/apiClient'
-import { LoginPage } from './LoginPage'
+import { LoginPage } from '../components/LoginPage'
 
 vi.mock('../../../lib/apiClient', async () => {
   const actual =
@@ -17,7 +17,7 @@ vi.mock('../../../lib/apiClient', async () => {
   }
 })
 
-vi.mock('./LoginMapBackdrop', () => ({
+vi.mock('../components/LoginMapBackdrop', () => ({
   LoginMapBackdrop: () => null,
 }))
 
@@ -69,7 +69,8 @@ describe('LoginPage authentication', () => {
     })
   })
 
-  it('persists the token when Keep me signed in is selected', async () => {
+  it('keeps the access token in memory when Keep me signed in is selected', async () => {
+    const storageSetItem = vi.spyOn(Storage.prototype, 'setItem')
     vi.mocked(login).mockResolvedValue({
       accessToken: 'remembered-access-token',
       tokenType: 'Bearer',
@@ -85,8 +86,12 @@ describe('LoginPage authentication', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
 
     await waitFor(() => {
-      expect(window.localStorage.getItem('rootine-access-token')).toBe('remembered-access-token')
+      expect(useAuthStore.getState().token).toBe('remembered-access-token')
     })
+    expect(window.localStorage.getItem('rootine-access-token')).toBeNull()
+    expect(window.sessionStorage.length).toBe(0)
+    expect(storageSetItem).not.toHaveBeenCalled()
+    storageSetItem.mockRestore()
   })
 
   it('registers an account and then prompts the user to sign in', async () => {
@@ -142,23 +147,30 @@ describe('LoginPage registration validation', () => {
     expect(register).not.toHaveBeenCalled()
   })
 
-  it('blocks weak passwords and allows medium-strength registration', async () => {
+  it('allows an eight-character password regardless of strength', async () => {
     renderLoginPage()
 
     fireEvent.click(screen.getByRole('button', { name: 'Create an account' }))
     fireEvent.change(screen.getByLabelText('Email'), {
       target: { value: 'farmer@example.com' },
     })
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'weakpassword' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'abcdefgh' } })
     fireEvent.change(screen.getByLabelText('Confirm password'), {
-      target: { value: 'weakpassword' },
+      target: { value: 'abcdefgh' },
+    })
+    vi.mocked(register).mockResolvedValue({
+      id: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+      email: 'farmer@example.com',
     })
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
 
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Choose a medium or strong password to continue.',
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Your account is ready. Sign in with your new credentials.',
     )
-    expect(register).not.toHaveBeenCalled()
+    expect(register).toHaveBeenCalledWith({
+      email: 'farmer@example.com',
+      password: 'abcdefgh',
+    })
   })
 
   it('shows an inline warning when a registration password is too short', () => {
