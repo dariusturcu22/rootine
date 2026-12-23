@@ -64,6 +64,189 @@ Errors use `application/problem+json` and this shape:
 }
 ```
 
+## BE-06 planned contracts
+
+These contracts are agreed for profile, session renewal, password reset, parcel risk history,
+persistent alerts, subscriptions and diagnosis explanations. They are not part of the Demo 1
+implementation until the sprint starts that feature.
+
+### Profile
+
+`GET /me` is extended with the current profile fields:
+
+```json
+{
+  "id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+  "email": "ana@example.com",
+  "displayName": "Ana",
+  "profilePhotoUrl": "/profile-photo/<uuid>",
+  "emailAlertsEnabled": true
+}
+```
+
+| Field | Meaning |
+|---|---|
+| displayName | Optional text, 1 to 100 characters after trimming |
+| profilePhotoUrl | Relative URL of the user's photo, or `null` |
+| emailAlertsEnabled | Whether high-risk alert email is enabled |
+
+`PUT /me` replaces `displayName` and `emailAlertsEnabled`:
+
+```json
+{ "displayName": "Ana", "emailAlertsEnabled": false }
+```
+
+`POST /me/photo` accepts one `image` multipart part. It uses the same JPEG/PNG and 10 MB rules as
+diagnosis uploads. `DELETE /me/photo` removes the stored photo and returns 204.
+
+Profile and photo operations need authentication and affect only the token owner's record.
+
+### Session refresh
+
+`POST /auth/refresh` has no JSON body. The backend reads the refresh-token cookie and responds
+with the same access-token object used by login:
+
+```json
+{ "accessToken": "<jwt>", "tokenType": "Bearer", "expiresIn": 3600 }
+```
+
+The refresh endpoint rotates the refresh token and sets the cookie again. An expired, invalid,
+reused or revoked token returns 401. `POST /auth/logout` revokes the refresh token and clears
+the cookie. The cookie is never written to JavaScript storage or included in a query parameter.
+
+### Password reset
+
+`POST /auth/password-reset/request` accepts `{ "email": "ana@example.com" }` and always returns
+202, whether or not the email is registered. The backend sends a single-use token by email only
+for a registered account.
+
+`POST /auth/password-reset/confirm` accepts:
+
+```json
+{ "token": "<single-use-token>", "newPassword": "at-least-8-characters" }
+```
+
+It returns 204. Invalid, expired or reused tokens return 400. A successful reset invalidates existing
+sessions and refresh tokens. Reset links use a short-lived token from HTTPS, and login does not
+accept the reset token.
+
+Rate limit password-reset requests and login, registration and refresh attempts.
+
+### Risk history
+
+`GET /parcels/{id}/risk-history` returns the latest seven calendar days of stored risk results for
+one owned parcel, newest first. It does not call the AI service.
+
+```json
+[
+  {
+    "level": "medium",
+    "riskIndex": 42,
+    "reason": "Weather conditions supported a medium risk.",
+    "generatedAt": "2026-11-01T06:00:00Z"
+  }
+]
+```
+
+Missing stored results are omitted; an empty array means no result exists in the seven-day
+window. The endpoint returns 401 for no valid token and 404 for a missing or unowned parcel.
+
+### Persistent alerts
+
+`GET /alerts` returns only the authenticated user's persisted alerts, newest first:
+
+```json
+[
+  {
+    "id": "9a1c7f52-6b3e-4c1a-9d0e-1f2a3b4c5d6e",
+    "parcelId": "3b241101-e2bb-4255-8caf-4136c566a962",
+    "parcelName": "North field",
+    "crop": "potato",
+    "level": "high",
+    "riskIndex": 78,
+    "reason": "High risk conditions were detected.",
+    "read": false,
+    "generatedAt": "2026-11-01T06:00:00Z"
+  }
+]
+```
+
+`PATCH /alerts/{id}/read` accepts no body and returns the alert object with `"read": true`.
+It returns 404 for another user's alert or an unknown ID. SSE remains live and does not replay
+old alerts. Email delivery uses `emailAlertsEnabled`; changing it to false stops new alert email
+but does not remove existing alerts.
+
+An alert with the same risk job, parcel and generated time is not duplicated during RabbitMQ
+retry. The existing three-attempt retry and dead-letter behavior is unchanged.
+
+### Simulated subscriptions
+
+`GET /subscriptions/me` returns:
+
+```json
+{
+  "state": "active",
+  "period": "monthly",
+  "startsAt": "2027-01-01T00:00:00Z",
+  "expiresAt": "2027-02-01T00:00:00Z"
+}
+```
+
+The allowed values are:
+
+| Field | Values |
+|---|---|
+| state | `trial`, `active`, `expired`, `failed`, `cancelled` |
+| period | `monthly`, `annual`, `none` |
+
+`PUT /subscriptions/me` accepts `{ "period": "monthly" }` or `{ "period": "annual" }`.
+It changes only the simulated subscription state and never collects card or payment data.
+The initial state is `trial`; the trial lasts 30 days. The backend returns 422 for any other
+period or for a transition the team has not approved.
+
+The demo uses no real prices or payment provider. Product decisions for trial eligibility,
+limits and failed-payment behavior must be agreed before enforcement. Backend services enforce
+the agreed limits, not the frontend.
+
+### Diagnosis explanations
+
+`GET /diagnoses/{id}/explanation` is a read-only pass-through of the AI explanation for an owned
+diagnosis:
+
+```json
+{
+  "diagnosisId": "9a1c7f52-6b3e-4c1a-9d0e-1f2a3b4c5d6e",
+  "summary": "The leaf shows signs consistent with early blight.",
+  "recommendations": [
+    "Remove severely affected leaves.",
+    "Avoid overhead watering.",
+    "Inspect nearby plants."
+  ],
+  "modelVersion": "plant-v1"
+}
+```
+
+The backend verifies diagnosis ownership, calls the AI service, and maps a snake_case AI response
+to camelCase. It does not calculate the explanation or recommendations. Unsupported, invalid or
+explanation-unavailable results return the documented friendly error. An AI timeout or error
+returns 502, with no diagnosis or recommendation data modified.
+
+### Deployment requirements
+
+The demo deployment is a Docker Compose host with one public HTTPS origin. Only the frontend/nginx
+entry point is public. PostgreSQL, RabbitMQ, RabbitMQ management, the AI service and Mailpit remain
+private. Public ports are limited to 80 and 443.
+
+Hetzner Cloud is the primary low-cost option. Azure for Students is a fallback only if the UBB
+account and USD 100 credit are active and usable. The starting host is 2 CPUs, 4 GB RAM and 40 GB
+SSD. Database data and uploaded photos stay on named volumes or host backups.
+
+Resend free-tier email is planned for password reset and risk alerts. Live delivery requires a
+verified sending domain, environment-only API key and sender address, and confirmation of the
+3,000 emails/month and 100 emails/day limits. Mailpit remains the local development provider.
+The update process pulls or rebuilds the Compose stack, runs health checks and tests login,
+parcel, diagnosis, risk and email delivery.
+
 ## Auth
 
 Register and login do not need a token. In the local demo configuration, `POST /auth/demo-token` is also public when enabled. Every other endpoint needs `Authorization: Bearer <token>` and returns 401 without it.
