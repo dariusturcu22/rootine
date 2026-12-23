@@ -1,18 +1,9 @@
-import { useQueryClient } from '@tanstack/react-query'
-import { NavLink, Outlet, useNavigate } from 'react-router'
-import { useAuthStore } from '../features/auth/store/authStore'
+import { NavLink, Outlet } from 'react-router'
+import { useSignOut } from '../features/auth/hooks'
 import './MainLayout.css'
 
 export function MainLayout() {
-  const navigate = useNavigate()
-  const queryClient = useQueryClient()
-  const clearToken = useAuthStore((state) => state.clear)
-
-  function handleLogout() {
-    queryClient.clear()
-    clearToken()
-    navigate('/login', { replace: true })
-  }
+  const signOut = useSignOut()
 
   return (
     <div className="app-shell">
@@ -57,8 +48,15 @@ export function MainLayout() {
             <span className="nav-indicator" aria-hidden="true" />
             Alerts
           </NavLink>
+          <NavLink
+            className={({ isActive }) => `nav-link${isActive ? ' nav-link-active' : ''}`}
+            to="/profile"
+          >
+            <span className="nav-indicator" aria-hidden="true" />
+            Profile
+          </NavLink>
         </nav>
-        <button className="sidebar-logout" type="button" onClick={handleLogout}>
+        <button className="sidebar-logout" type="button" onClick={signOut}>
           Sign out
         </button>
         <p className="sidebar-note">A little more care for every field.</p>

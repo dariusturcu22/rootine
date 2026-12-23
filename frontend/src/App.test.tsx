@@ -10,6 +10,10 @@ vi.mock('./features/maps/components/MapView', () => ({
   MapView: () => <section aria-label="Map of Romania" />,
 }))
 
+vi.mock('./features/profile/components/ProfilePage', () => ({
+  ProfilePage: () => <section aria-label="Profile page" />,
+}))
+
 describe('App', () => {
   afterEach(() => useAuthStore.getState().clear())
 
@@ -65,6 +69,28 @@ describe('App', () => {
 
     expect(screen.getByText('Rootine')).toBeInTheDocument()
     expect(screen.getByLabelText('Map of Romania')).toBeInTheDocument()
+  })
+
+  it('renders the profile route for authenticated users', () => {
+    useAuthStore.getState().setToken('valid-access-token')
+    renderApp('/profile')
+
+    expect(screen.getByLabelText('Profile page')).toBeInTheDocument()
+  })
+
+  it('protects the profile route for unauthenticated visitors', () => {
+    renderApp('/profile')
+
+    expect(screen.getByRole('heading', { name: 'Sign in to Rootine' })).toBeInTheDocument()
+  })
+
+  it('opens the profile page from the main navigation', () => {
+    useAuthStore.getState().setToken('valid-access-token')
+    renderApp()
+
+    fireEvent.click(screen.getByRole('link', { name: 'Profile' }))
+
+    expect(screen.getByLabelText('Profile page')).toBeInTheDocument()
   })
 
   it('clears the token and returns to login when signing out', async () => {
