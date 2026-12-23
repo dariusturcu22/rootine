@@ -5,6 +5,7 @@ interface LoginPasswordInputProps {
   id: string
   name: string
   onChange: (value: string) => void
+  placeholder?: string
   value: string
 }
 
@@ -13,6 +14,7 @@ export function LoginPasswordInput({
   id,
   name,
   onChange,
+  placeholder,
   value,
 }: LoginPasswordInputProps) {
   const [isVisible, setIsVisible] = useState(false)
@@ -23,6 +25,7 @@ export function LoginPasswordInput({
         autoComplete={autoComplete}
         id={id}
         name={name}
+        placeholder={placeholder}
         required
         type={isVisible ? 'text' : 'password'}
         value={value}

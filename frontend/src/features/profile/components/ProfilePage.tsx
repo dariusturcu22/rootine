@@ -19,11 +19,7 @@ function getAvatarInitials(email: string): string {
 function ProfileCover() {
   return (
     <div aria-hidden="true" className="profile-cover">
-      <svg
-        className="profile-cover-art"
-        preserveAspectRatio="xMidYMid slice"
-        viewBox="0 0 1000 220"
-      >
+      <svg className="profile-cover-art" preserveAspectRatio="none" viewBox="0 0 1000 220">
         <path
           className="profile-cover-leaf"
           d="M-22 205C25 110 120 54 240 61C205 146 110 220-22 205Z"

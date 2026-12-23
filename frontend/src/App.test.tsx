@@ -35,6 +35,20 @@ describe('App', () => {
     expect(screen.queryByLabelText('Map of Romania')).not.toBeInTheDocument()
   })
 
+  it('renders the public forgot-password route', () => {
+    renderApp('/forgot-password')
+
+    expect(screen.getByRole('heading', { name: 'Reset your password' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Email')).toBeInTheDocument()
+  })
+
+  it('renders the public reset-password route with a URL token', () => {
+    renderApp('/reset-password?token=single-use-token')
+
+    expect(screen.getByRole('heading', { name: 'Choose a new password' })).toBeInTheDocument()
+    expect(screen.getByLabelText('New password')).toBeInTheDocument()
+  })
+
   it('renders the component gallery on its development-only route', () => {
     renderApp('/dev/components')
 

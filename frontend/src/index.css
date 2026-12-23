@@ -58,6 +58,7 @@
   --profile-content-width: 48rem;
   --profile-cover-height: 8rem;
   --profile-avatar-size: 7rem;
+  --auth-card-width: 21.25rem;
 }
 
 * {
