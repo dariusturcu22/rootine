@@ -6,6 +6,7 @@ import { RiskView } from './features/weather/components/RiskView'
 import { AlertsPage } from './features/alerts/components/AlertsPage'
 import { LoginPage } from './features/auth/components/LoginPage'
 import { useAuthStore } from './features/auth/store/authStore'
+import { ProfilePage } from './features/profile/components/ProfilePage'
 import { MainLayout } from './layouts/MainLayout'
 import { SESSION_EXPIRED_EVENT } from './lib/apiClient'
 import { ComponentGalleryPage } from './dev/ComponentGalleryPage'
@@ -37,6 +38,7 @@ export default function App() {
           <Route path="/risk" element={<RiskView />} />
           <Route path="/diagnosis" element={<DiagnosisPage />} />
           <Route path="/alerts" element={<AlertsPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
         </Route>
       </Route>
     </Routes>
