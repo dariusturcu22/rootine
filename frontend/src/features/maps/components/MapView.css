@@ -429,6 +429,15 @@
 }
 
 @media (max-width: 500px) {
+  .map-heading {
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .parcel-count {
+    align-self: flex-start;
+  }
+
   .rootine-leaflet-map .parcel-name-label {
     font-size: 0.75rem;
   }
@@ -438,9 +447,9 @@
   }
 }
 
-@media (max-width: 700px) {
+@media (max-width: 767px) {
   .map-page {
-    min-height: calc(100vh - 150px);
+    min-height: 0;
     gap: 16px;
   }
 
@@ -454,7 +463,10 @@
   }
 
   .map-frame {
-    min-height: 420px;
+    flex: none;
+    height: clamp(20rem, 55vh, 30rem);
+    height: clamp(20rem, 55dvh, 30rem);
+    min-height: 0;
     border-radius: 16px;
   }
 

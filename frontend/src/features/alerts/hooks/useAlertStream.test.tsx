@@ -2,7 +2,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore } from '../../auth/store/authStore'
 import type { AlertEvent } from '../../../lib/apiClient'
-import { useAlertStream } from './useAlertStream'
+import { useAlertStreamConnection } from './useAlertStream'
 
 const alert = {
   parcelId: '3b241101-e2bb-4255-8caf-4136c566a962',
@@ -25,7 +25,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('useAlertStream', () => {
+describe('useAlertStreamConnection', () => {
   it('receives a risk-alert event from the authenticated SSE stream', async () => {
     const stream = new ReadableStream<Uint8Array>({
       start(controller) {
@@ -41,11 +41,12 @@ describe('useAlertStream', () => {
       .mockResolvedValue(new Response(stream, { headers: { 'Content-Type': 'text/event-stream' } }))
     useAuthStore.getState().setToken('test-token')
 
-    const { result, unmount } = renderHook(() => useAlertStream())
+    const { result, unmount } = renderHook(() => useAlertStreamConnection())
 
     await waitFor(() => {
       expect(result.current.alerts).toEqual([alert])
     })
+    expect(result.current.receivedCount).toBe(1)
 
     const request = fetchMock.mock.calls[0]?.[1]
     expect(new Headers(request?.headers).get('Authorization')).toBe('Bearer test-token')
@@ -62,7 +63,7 @@ describe('useAlertStream', () => {
       }),
     )
 
-    const { result, unmount } = renderHook(() => useAlertStream())
+    const { result, unmount } = renderHook(() => useAlertStreamConnection())
 
     await waitFor(() => {
       expect(result.current.errorMessage).toBe(
@@ -84,7 +85,7 @@ describe('useAlertStream', () => {
       new Response(stream, { headers: { 'Content-Type': 'text/event-stream' } }),
     )
 
-    const { result, unmount } = renderHook(() => useAlertStream())
+    const { result, unmount } = renderHook(() => useAlertStreamConnection())
 
     await waitFor(() => {
       expect(result.current.errorMessage).toBe(
@@ -104,7 +105,7 @@ describe('useAlertStream', () => {
           })
         }),
     )
-    const { result, unmount } = renderHook(() => useAlertStream())
+    const { result, unmount } = renderHook(() => useAlertStreamConnection())
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10000)
