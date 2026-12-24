@@ -1,6 +1,6 @@
 export type PlanId = 'free' | 'plus' | 'pro'
 export type BillingPeriod = 'monthly' | 'annual'
-export type SubscriptionState = 'trial' | 'active' | 'expired' | 'failed'
+export type SubscriptionState = 'trial' | 'active' | 'cancelled' | 'expired' | 'failed'
 
 export interface ExamplePlan {
   id: PlanId

@@ -28,7 +28,7 @@ type DemoSubscription =
       nextBillingAt: string
       period: BillingPeriod
       planId: PaidPlanId
-      state: 'trial' | 'active' | 'expired'
+      state: 'trial' | 'active' | 'cancelled' | 'expired'
     }
   | {
       failedPlanId: PlanId
@@ -45,11 +45,17 @@ const initialSubscription: DemoSubscription = {
   state: 'active',
 }
 
+const HAS_USED_TRIAL_STORAGE_KEY = 'rootine-has-used-free-trial'
+
 export function PlansPage() {
   const [billingPeriod, setBillingPeriod] = useState<BillingPeriod>('monthly')
   const [subscription, setSubscription] = useState(initialSubscription)
+  const [hasUsedTrial, setHasUsedTrial] = useState(
+    () => window.localStorage.getItem(HAS_USED_TRIAL_STORAGE_KEY) === 'true',
+  )
   const [checkoutPlanId, setCheckoutPlanId] = useState<PlanId | null>(null)
   const [billingChangePlanId, setBillingChangePlanId] = useState<PlanId | null>(null)
+  const [isCancelDialogOpen, setCancelDialogOpen] = useState(false)
   const [searchParams] = useSearchParams()
   const parcelsQuery = useParcels()
   const checkoutPlan = checkoutPlanId ? getExamplePlan(checkoutPlanId) : null
@@ -61,12 +67,23 @@ export function PlansPage() {
     if (!checkoutPlan || checkoutPlan.id === 'free') return
 
     if (success) {
-      setSubscription({
-        nextBillingAt: getTrialEndDate(),
-        planId: checkoutPlan.id,
-        period: billingPeriod,
-        state: 'trial',
-      })
+      if (hasUsedTrial) {
+        setSubscription({
+          nextBillingAt: getNextBillingDate(new Date().toISOString(), billingPeriod),
+          planId: checkoutPlan.id,
+          period: billingPeriod,
+          state: 'active',
+        })
+      } else {
+        window.localStorage.setItem(HAS_USED_TRIAL_STORAGE_KEY, 'true')
+        setHasUsedTrial(true)
+        setSubscription({
+          nextBillingAt: getTrialEndDate(),
+          planId: checkoutPlan.id,
+          period: billingPeriod,
+          state: 'trial',
+        })
+      }
     } else {
       setSubscription((current) => ({
         failedPlanId: checkoutPlan.id,
@@ -92,10 +109,21 @@ export function PlansPage() {
 
   function expirePlan() {
     setSubscription((current) =>
-      current.state === 'active' && current.planId !== 'free'
+      (current.state === 'active' && current.planId !== 'free') || current.state === 'cancelled'
         ? { ...current, state: 'expired' }
         : current,
     )
+  }
+
+  function confirmCancellation() {
+    setSubscription((current) => {
+      if (current.state === 'trial') return { ...current, state: 'cancelled' }
+      if (current.state === 'active' && current.planId !== 'free') {
+        return { ...current, state: 'cancelled' }
+      }
+      return current
+    })
+    setCancelDialogOpen(false)
   }
 
   function confirmBillingChange() {
@@ -139,18 +167,20 @@ export function PlansPage() {
         subscription={subscription}
       />
       <SubscriptionStateSummary
+        onCancel={() => setCancelDialogOpen(true)}
         subscription={subscription}
         onExpire={expirePlan}
         onTrialEnd={finishTrial}
       />
       <LimitPromptPreview limit={searchParams.get('limit')} />
-      <PrototypeFootnote />
+      <PrototypeNotice hasUsedTrial={hasUsedTrial} />
       <p className="plans-preview-help">
         <Link to="/plans?limit=parcels">Preview a parcel-limit upgrade prompt</Link>
       </p>
       <PaymentDialog
         onClose={() => setCheckoutPlanId(null)}
         onPaymentResult={finishCheckout}
+        hasUsedTrial={hasUsedTrial}
         period={billingPeriod}
         plan={checkoutPlan}
       />
@@ -159,6 +189,13 @@ export function PlansPage() {
         onConfirm={confirmBillingChange}
         period={billingPeriod}
         plan={billingChangePlan}
+        nextBillingAt={subscription.nextBillingAt}
+      />
+      <CancelSubscriptionDialog
+        onClose={() => setCancelDialogOpen(false)}
+        onConfirm={confirmCancellation}
+        open={isCancelDialogOpen}
+        plan={subscription.planId === 'free' ? null : getExamplePlan(subscription.planId)}
         nextBillingAt={subscription.nextBillingAt}
       />
     </section>
@@ -204,8 +241,8 @@ function getTrialEndDate(): string {
   return trialEndDate.toISOString()
 }
 
-function getNextBillingDate(trialEndDate: string, period: BillingPeriod): string {
-  const nextBillingDate = new Date(trialEndDate)
+function getNextBillingDate(periodStartDate: string, period: BillingPeriod): string {
+  const nextBillingDate = new Date(periodStartDate)
   const originalDay = nextBillingDate.getDate()
   const monthsToAdd = period === 'annual' ? 12 : 1
 
@@ -229,21 +266,45 @@ function formatBillingDate(date: string): string {
   }).format(new Date(date))
 }
 
-function PrototypeFootnote() {
+function PrototypeNotice({ hasUsedTrial }: { hasUsedTrial: boolean }) {
   return (
-    <p className="plans-footnote" role="note">
-      Enjoy your first month free on any paid plan. Example prices, limits, and billing dates are
-      illustrative.
-    </p>
+    <section aria-labelledby="plans-prototype-notice-title" className="plans-prototype-notice">
+      <div>
+        <h2 id="plans-prototype-notice-title">Plan preview: payments are always simulated</h2>
+        <p>
+          {hasUsedTrial
+            ? 'Your free trial has already been used in this browser. New demo subscriptions start immediately.'
+            : 'The free trial is simulated and remembered only in this browser.'}
+        </p>
+      </div>
+      <div className="plans-prototype-notice-grid">
+        <section aria-labelledby="plans-prototype-simulated-title">
+          <h3 id="plans-prototype-simulated-title">Simulated on this page</h3>
+          <ul>
+            <li>Checkout, trial conversion, cancellation, payment failure, and expiry.</li>
+            <li>Example plan prices, limits, and billing dates; no real payment is processed.</li>
+          </ul>
+        </section>
+        <section aria-labelledby="plans-prototype-backend-title">
+          <h3 id="plans-prototype-backend-title">Backend work still needed</h3>
+          <ul>
+            <li>Expose subscription APIs and the agreed plan catalog, prices, and limits.</li>
+            <li>Store subscriptions per account; enforce trial eligibility and plan limits.</li>
+          </ul>
+        </section>
+      </div>
+    </section>
   )
 }
 
 function SubscriptionStateSummary({
   subscription,
+  onCancel,
   onExpire,
   onTrialEnd,
 }: {
   subscription: DemoSubscription
+  onCancel: () => void
   onExpire: () => void
   onTrialEnd: () => void
 }) {
@@ -265,13 +326,28 @@ function SubscriptionStateSummary({
         </div>
       </div>
       {subscription.state === 'trial' && (
-        <Button onClick={onTrialEnd} variant="secondary">
-          Simulate trial end
-        </Button>
+        <>
+          <Button onClick={onCancel} variant="secondary">
+            Cancel subscription
+          </Button>
+          <Button onClick={onTrialEnd} variant="secondary">
+            Simulate trial end
+          </Button>
+        </>
       )}
       {subscription.state === 'active' && (
+        <>
+          <Button onClick={onCancel} variant="secondary">
+            Cancel subscription
+          </Button>
+          <Button onClick={onExpire} variant="secondary">
+            Simulate expiry
+          </Button>
+        </>
+      )}
+      {subscription.state === 'cancelled' && (
         <Button onClick={onExpire} variant="secondary">
-          Simulate expiry
+          Simulate period end
         </Button>
       )}
     </section>
@@ -282,6 +358,7 @@ function StateBadge({ state }: { state: SubscriptionState }) {
   const labels: Record<SubscriptionState, string> = {
     trial: 'Free month',
     active: 'Active',
+    cancelled: 'Cancelled',
     expired: 'Expired',
     failed: 'Payment failed',
   }
@@ -329,6 +406,14 @@ function SubscriptionMessage({
     return (
       <p className="plans-state-message plans-state-message-error" role="status">
         Your example {plan.name} plan has expired. Choose a plan to start again.
+      </p>
+    )
+  }
+  if (subscription.state === 'cancelled') {
+    return (
+      <p className="plans-state-message">
+        Your {plan.name} plan won't renew. You can keep using it until{' '}
+        {formatBillingDate(subscription.nextBillingAt)}.
       </p>
     )
   }
@@ -566,11 +651,13 @@ function LimitPromptPreview({ limit }: { limit: string | null }) {
 }
 
 function PaymentDialog({
+  hasUsedTrial,
   onClose,
   onPaymentResult,
   period,
   plan,
 }: {
+  hasUsedTrial: boolean
   onClose: () => void
   onPaymentResult: (success: boolean) => void
   period: BillingPeriod
@@ -582,14 +669,23 @@ function PaymentDialog({
   const interval = period === 'annual' ? 'year' : 'month'
 
   return (
-    <Modal className="plans-payment-dialog" onClose={onClose} open title={plan.name}>
+    <Modal
+      className="plans-payment-dialog"
+      onClose={onClose}
+      open
+      title={hasUsedTrial ? `Subscribe to ${plan.name}` : plan.name}
+    >
       <div className="plans-payment">
         <div className="plans-payment-intro">
-          <span className="plans-payment-kicker">Your first month</span>
+          <span className="plans-payment-kicker">
+            {hasUsedTrial ? 'Subscription preview' : 'Your first month'}
+          </span>
           <p className="plans-payment-summary">
-            <strong>Free for 30 days</strong>
+            <strong>{hasUsedTrial ? 'Free trial already used' : 'Free for 30 days'}</strong>
             <span>
-              Then {formatRons(price)} a {interval}. Cancel any time.
+              {hasUsedTrial
+                ? `Your subscription starts today at ${formatRons(price)} a ${interval}.`
+                : `Then ${formatRons(price)} a ${interval}. Cancel any time.`}
             </span>
           </p>
         </div>
@@ -613,9 +709,13 @@ function PaymentDialog({
         </div>
         <div className="plans-payment-total">
           <strong>Due today</strong>
-          <strong className="plans-payment-total-amount">{formatRons(0)}</strong>
+          <strong className="plans-payment-total-amount">
+            {formatRons(hasUsedTrial ? price : 0)}
+          </strong>
         </div>
-        <Button onClick={() => onPaymentResult(true)}>Start free month</Button>
+        <Button onClick={() => onPaymentResult(true)}>
+          {hasUsedTrial ? 'Subscribe now' : 'Start free month'}
+        </Button>
         <Button onClick={() => onPaymentResult(false)} variant="secondary">
           Preview failed payment
         </Button>
@@ -659,6 +759,40 @@ function BillingChangeDialog({
         <Button onClick={onConfirm}>Confirm {periodLabel} billing</Button>
         <Button onClick={onClose} variant="secondary">
           Cancel
+        </Button>
+      </div>
+    </Modal>
+  )
+}
+
+function CancelSubscriptionDialog({
+  nextBillingAt,
+  onClose,
+  onConfirm,
+  open,
+  plan,
+}: {
+  nextBillingAt: string | null
+  onClose: () => void
+  onConfirm: () => void
+  open: boolean
+  plan: ExamplePlan | null
+}) {
+  if (!open || !plan || plan.id === 'free' || !nextBillingAt) return null
+
+  return (
+    <Modal className="plans-cancel-dialog" onClose={onClose} open title="Cancel subscription">
+      <div className="plans-cancel-confirmation">
+        <p>Cancel your {plan.name} subscription?</p>
+        <p>
+          You can keep using {plan.name} until {formatBillingDate(nextBillingAt)}. It won&apos;t
+          renew after that.
+        </p>
+        <Button onClick={onConfirm} variant="danger">
+          Confirm cancellation
+        </Button>
+        <Button onClick={onClose} variant="secondary">
+          Keep subscription
         </Button>
       </div>
     </Modal>

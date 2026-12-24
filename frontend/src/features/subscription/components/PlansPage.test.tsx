@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { PlansPage } from './PlansPage'
 
 function renderPlansPage(initialPath = '/plans') {
@@ -9,7 +9,7 @@ function renderPlansPage(initialPath = '/plans') {
     defaultOptions: { queries: { retry: false } },
   })
 
-  render(
+  return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[initialPath]}>
         <PlansPage />
@@ -18,7 +18,11 @@ function renderPlansPage(initialPath = '/plans') {
   )
 }
 
-describe('PlansPage prototype', () => {
+beforeEach(() => {
+  window.localStorage.clear()
+})
+
+describe('PlansPage plan display', () => {
   it('shows example plans and calculates the annual discount', () => {
     renderPlansPage()
 
@@ -28,7 +32,9 @@ describe('PlansPage prototype', () => {
     expect(planCatalog.getByText('60 RON', { selector: '.plans-price strong' })).toBeInTheDocument()
     expect(screen.getByText('6 parcels')).toBeInTheDocument()
     expect(screen.getByText('200 leaf checks a month')).toBeInTheDocument()
-    expect(screen.getByRole('note')).toHaveTextContent('first month free on any paid plan')
+    expect(
+      screen.getByRole('region', { name: 'Plan preview: payments are always simulated' }),
+    ).toHaveTextContent('The free trial is simulated and remembered only in this browser.')
 
     fireEvent.click(screen.getByRole('radio', { name: 'Yearly, 25% off' }))
 
@@ -66,6 +72,23 @@ describe('PlansPage prototype', () => {
     ).toBeInTheDocument()
   })
 
+  it('explains what is simulated and what needs backend support', () => {
+    renderPlansPage()
+
+    const prototypeNotice = screen.getByRole('region', {
+      name: 'Plan preview: payments are always simulated',
+    })
+    expect(prototypeNotice).toHaveTextContent('Checkout, trial conversion, cancellation')
+    expect(prototypeNotice).toHaveTextContent('no real payment is processed')
+    expect(prototypeNotice).toHaveTextContent(
+      'Expose subscription APIs and the agreed plan catalog, prices, and limits',
+    )
+    expect(prototypeNotice).toHaveTextContent('Store subscriptions per account')
+    expect(prototypeNotice).not.toHaveTextContent('payment provider')
+  })
+})
+
+describe('PlansPage subscription lifecycle', () => {
   it('simulates the free month, active, and expired states without card fields', async () => {
     renderPlansPage()
     fireEvent.click(screen.getByRole('button', { name: 'Choose Plus' }))
@@ -110,17 +133,68 @@ describe('PlansPage prototype', () => {
     expect(await screen.findByText('You use 2 of 6 parcels on Free.')).toBeInTheDocument()
   })
 
+  it('cancels a paid trial at the end of the trial period', async () => {
+    renderPlansPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Choose Plus' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Start free month' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel subscription' }))
+
+    const cancellationDialog = screen.getByRole('dialog', { name: 'Cancel subscription' })
+    expect(cancellationDialog).toHaveTextContent('You can keep using Plus until')
+    expect(cancellationDialog).toHaveTextContent("It won't renew after that.")
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm cancellation' }))
+    const subscriptionSummary = screen.getByRole('region', { name: 'Demo subscription' })
+    expect(subscriptionSummary).toHaveTextContent('Cancelled')
+    expect(subscriptionSummary).toHaveTextContent("Your Plus plan won't renew.")
+    expect(screen.getByRole('button', { name: 'Simulate period end' })).toBeInTheDocument()
+    expect(await screen.findByText('You use 2 of 20 parcels on Plus.')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Simulate period end' }))
+    expect(await screen.findByText('You use 2 of 6 parcels on Free.')).toBeInTheDocument()
+  })
+
   it('shows a friendly failed-payment state while keeping the current plan', () => {
     renderPlansPage()
     fireEvent.click(screen.getByRole('button', { name: 'Choose Pro' }))
     fireEvent.click(screen.getByRole('button', { name: 'Preview failed payment' }))
 
+    expect(window.localStorage.getItem('rootine-has-used-free-trial')).toBeNull()
     expect(screen.getByRole('alert')).toHaveTextContent(
       'The simulated payment for Pro failed. Your Free plan has not changed.',
     )
     expect(screen.getByText('Payment failed')).toBeInTheDocument()
   })
 
+  it('starts a new subscription immediately if the free trial was already used', () => {
+    const firstPage = renderPlansPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Choose Plus' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Start free month' }))
+    expect(window.localStorage.getItem('rootine-has-used-free-trial')).toBe('true')
+    firstPage.unmount()
+
+    renderPlansPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Choose Plus' }))
+
+    const paymentDialog = within(screen.getByRole('dialog', { name: 'Subscribe to Plus' }))
+    expect(paymentDialog.getByText('Free trial already used')).toBeInTheDocument()
+    expect(
+      paymentDialog.getByText('Your subscription starts today at 25 RON a month.'),
+    ).toBeInTheDocument()
+    expect(
+      paymentDialog.getByText('25 RON', { selector: '.plans-payment-total-amount' }),
+    ).toBeInTheDocument()
+    expect(
+      paymentDialog.queryByRole('button', { name: 'Start free month' }),
+    ).not.toBeInTheDocument()
+
+    fireEvent.click(paymentDialog.getByRole('button', { name: 'Subscribe now' }))
+    expect(screen.getByText('Active')).toBeInTheDocument()
+    expect(screen.queryByText('Free month')).not.toBeInTheDocument()
+  })
+})
+
+describe('PlansPage billing and limits', () => {
   it('keeps the subscription billing period distinct from the price switch', () => {
     renderPlansPage()
     fireEvent.click(screen.getByRole('radio', { name: 'Yearly, 25% off' }))

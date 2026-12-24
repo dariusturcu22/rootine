@@ -109,6 +109,11 @@
   color: var(--color-alert-error-text);
 }
 
+.plans-state-cancelled {
+  background: var(--color-page);
+  color: var(--color-muted);
+}
+
 .plans-state-message {
   display: grid;
   gap: var(--space-1);
@@ -356,7 +361,6 @@
   font-weight: 900;
 }
 
-.plans-footnote,
 .plans-preview-help {
   margin: 0;
   color: var(--color-muted);
@@ -365,12 +369,71 @@
   text-align: center;
 }
 
+.plans-prototype-notice {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.plans-prototype-notice h2,
+.plans-prototype-notice h3,
+.plans-prototype-notice p,
+.plans-prototype-notice ul {
+  margin: 0;
+}
+
+.plans-prototype-notice p,
+.plans-prototype-notice ul {
+  color: var(--color-muted);
+  line-height: 1.5;
+}
+
+.plans-prototype-notice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+}
+
+.plans-prototype-notice-grid section {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+}
+
 .plans-payment-dialog {
   width: min(100%, 34rem);
 }
 
 .plans-billing-change-dialog {
   width: min(100%, 36rem);
+}
+
+.plans-cancel-dialog {
+  width: min(100%, 34rem);
+}
+
+.plans-cancel-confirmation {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.plans-cancel-confirmation p {
+  margin: 0;
+  color: var(--color-muted);
+  line-height: 1.5;
+}
+
+.plans-cancel-confirmation p:first-child {
+  color: var(--color-ink);
+  font-size: 1.05rem;
+  font-weight: 900;
+}
+
+.plans-cancel-confirmation .button {
+  width: 100%;
 }
 
 .plans-payment {
@@ -595,6 +658,15 @@
   .plans-page {
     gap: var(--space-4);
     padding-bottom: var(--space-4);
+  }
+
+  .plans-prototype-notice {
+    padding: var(--space-4);
+  }
+
+  .plans-prototype-notice-grid {
+    grid-template-columns: 1fr;
+    gap: var(--space-4);
   }
 
   .plans-heading h1 {
