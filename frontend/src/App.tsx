@@ -10,6 +10,7 @@ import { ResetPasswordPage } from './features/auth/components/ResetPasswordPage'
 import { useAuthStore } from './features/auth/store/authStore'
 import { ProfilePage } from './features/profile/components/ProfilePage'
 import { PlansPage } from './features/subscription/components/PlansPage'
+import { useDemoSubscriptionStore } from './features/subscription/store/demoSubscriptionStore'
 import { MainLayout } from './layouts/MainLayout'
 import { SESSION_EXPIRED_EVENT } from './lib/apiClient'
 import { ComponentGalleryPage } from './dev/ComponentGalleryPage'
@@ -24,8 +25,10 @@ export default function App() {
   const navigate = useNavigate()
 
   useEffect(() => {
-    const handleSessionExpired = () =>
+    const handleSessionExpired = () => {
+      useDemoSubscriptionStore.getState().reset()
       navigate('/login', { replace: true, state: { sessionExpired: true } })
+    }
     window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired)
 
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired)

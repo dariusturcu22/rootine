@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore } from './features/auth/store/authStore'
+import { useDemoSubscriptionStore } from './features/subscription/store/demoSubscriptionStore'
 import { SESSION_EXPIRED_EVENT } from './lib/apiClient'
 import App from './App'
 
@@ -29,7 +30,10 @@ vi.mock('./features/alerts/hooks/useAlertStream', () => ({
 }))
 
 describe('App', () => {
-  afterEach(() => useAuthStore.getState().clear())
+  afterEach(() => {
+    useAuthStore.getState().clear()
+    useDemoSubscriptionStore.getState().reset()
+  })
 
   function renderApp(initialPath = '/', queryClient = new QueryClient()) {
     render(
@@ -122,7 +126,7 @@ describe('App', () => {
     useAuthStore.getState().setToken('valid-access-token')
     renderApp()
 
-    fireEvent.click(screen.getByRole('link', { name: /Profile: .*Plan unavailable/ }))
+    fireEvent.click(screen.getByRole('link', { name: /Profile: .*Current plan: Free/ }))
 
     expect(screen.getByLabelText('Profile page')).toBeInTheDocument()
   })

@@ -5,6 +5,11 @@ import { AlertStreamProvider, useAlertStream } from '../features/alerts/hooks/us
 import { useSignOut } from '../features/auth/hooks'
 import { useCurrentUser } from '../features/profile/api/hooks'
 import { getAvatarInitials } from '../features/profile/utils'
+import { getExamplePlan } from '../features/subscription/plans'
+import {
+  getCurrentPlanId,
+  useDemoSubscriptionStore,
+} from '../features/subscription/store/demoSubscriptionStore'
 import './MainLayout.css'
 
 type NavigationIconName = 'map' | 'diagnosis' | 'alerts' | 'profile'
@@ -149,10 +154,18 @@ function NavigationMenu({
   )
 }
 
-function SidebarProfileChip({ email, isPlansPage }: { email?: string; isPlansPage: boolean }) {
+function SidebarProfileChip({
+  email,
+  isPlansPage,
+  planName,
+}: {
+  email?: string
+  isPlansPage: boolean
+  planName: string
+}) {
   return (
     <NavLink
-      aria-label={`Profile: ${email ?? 'account'}. Plan unavailable`}
+      aria-label={`Profile: ${email ?? 'account'}. Current plan: ${planName}`}
       className={({ isActive }) =>
         `sidebar-profile-chip${isActive || isPlansPage ? ' sidebar-profile-chip-active' : ''}`
       }
@@ -165,7 +178,7 @@ function SidebarProfileChip({ email, isPlansPage }: { email?: string; isPlansPag
         <span className="sidebar-profile-label" title={email}>
           {email ?? 'Profile'}
         </span>
-        <span className="sidebar-plan-label">Plan unavailable</span>
+        <span className="sidebar-plan-label">{planName} plan</span>
       </span>
     </NavLink>
   )
@@ -189,6 +202,8 @@ function MobileAccountChip({ email }: { email?: string }) {
 function MainLayoutContent() {
   const signOut = useSignOut()
   const userQuery = useCurrentUser()
+  const subscription = useDemoSubscriptionStore((state) => state.subscription)
+  const planName = getExamplePlan(getCurrentPlanId(subscription)).name
   const location = useLocation()
   const { receivedCount } = useAlertStream()
   const [lastReadCount, setLastReadCount] = useState(0)
@@ -213,6 +228,7 @@ function MainLayoutContent() {
           <SidebarProfileChip
             email={userQuery.data?.email}
             isPlansPage={location.pathname === '/plans'}
+            planName={planName}
           />
           <Button className="sidebar-logout" onClick={signOut} variant="secondary">
             Sign out

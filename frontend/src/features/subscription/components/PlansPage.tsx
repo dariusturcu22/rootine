@@ -13,43 +13,19 @@ import {
   type PlanId,
   type SubscriptionState,
 } from '../plans'
+import {
+  getCurrentPlanId,
+  useDemoSubscriptionStore,
+  type DemoSubscription,
+} from '../store/demoSubscriptionStore'
 import './PlansPage.css'
-
-type PaidPlanId = Exclude<PlanId, 'free'>
-
-type DemoSubscription =
-  | {
-      nextBillingAt: null
-      period: 'none'
-      planId: 'free'
-      state: 'active'
-    }
-  | {
-      nextBillingAt: string
-      period: BillingPeriod
-      planId: PaidPlanId
-      state: 'trial' | 'active' | 'cancelled' | 'expired'
-    }
-  | {
-      failedPlanId: PlanId
-      nextBillingAt: string | null
-      period: BillingPeriod | 'none'
-      planId: PlanId
-      state: 'failed'
-    }
-
-const initialSubscription: DemoSubscription = {
-  nextBillingAt: null,
-  period: 'none',
-  planId: 'free',
-  state: 'active',
-}
 
 const HAS_USED_TRIAL_STORAGE_KEY = 'rootine-has-used-free-trial'
 
 export function PlansPage() {
   const [billingPeriod, setBillingPeriod] = useState<BillingPeriod>('monthly')
-  const [subscription, setSubscription] = useState(initialSubscription)
+  const subscription = useDemoSubscriptionStore((state) => state.subscription)
+  const setSubscription = useDemoSubscriptionStore((state) => state.setSubscription)
   const [hasUsedTrial, setHasUsedTrial] = useState(
     () => window.localStorage.getItem(HAS_USED_TRIAL_STORAGE_KEY) === 'true',
   )
@@ -60,7 +36,7 @@ export function PlansPage() {
   const parcelsQuery = useParcels()
   const checkoutPlan = checkoutPlanId ? getExamplePlan(checkoutPlanId) : null
   const billingChangePlan = billingChangePlanId ? getExamplePlan(billingChangePlanId) : null
-  const usagePlanId = subscription.state === 'expired' ? 'free' : subscription.planId
+  const usagePlanId = getCurrentPlanId(subscription)
   const usagePlan = getExamplePlan(usagePlanId)
 
   function finishCheckout(success: boolean) {

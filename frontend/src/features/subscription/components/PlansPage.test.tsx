@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { useDemoSubscriptionStore } from '../store/demoSubscriptionStore'
 import { PlansPage } from './PlansPage'
 
 function renderPlansPage(initialPath = '/plans') {
@@ -20,6 +21,7 @@ function renderPlansPage(initialPath = '/plans') {
 
 beforeEach(() => {
   window.localStorage.clear()
+  useDemoSubscriptionStore.getState().reset()
 })
 
 describe('PlansPage plan display', () => {
@@ -172,6 +174,7 @@ describe('PlansPage subscription lifecycle', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Start free month' }))
     expect(window.localStorage.getItem('rootine-has-used-free-trial')).toBe('true')
     firstPage.unmount()
+    useDemoSubscriptionStore.getState().reset()
 
     renderPlansPage()
     fireEvent.click(screen.getByRole('button', { name: 'Choose Plus' }))
