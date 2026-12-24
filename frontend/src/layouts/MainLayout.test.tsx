@@ -103,6 +103,21 @@ describe('MainLayout navigation', () => {
     expect(mobileLinks.queryByRole('link', { name: 'Risk', hidden: true })).not.toBeInTheDocument()
   })
 
+  it('keeps Profile selected while viewing plans', () => {
+    renderLayout('/plans')
+
+    const mobileNavigation = screen.getByRole('navigation', {
+      name: 'Mobile navigation',
+      hidden: true,
+    })
+    expect(
+      within(mobileNavigation).getByRole('link', { name: 'Profile', hidden: true }),
+    ).toHaveClass('nav-link-active')
+    expect(screen.getByRole('link', { name: /Profile: .*Plan unavailable/ })).toHaveClass(
+      'sidebar-profile-chip-active',
+    )
+  })
+
   it('shows unread counts in both navs and clears them when Alerts is visited', async () => {
     alertStreamState.receivedCount = 2
     renderLayout()

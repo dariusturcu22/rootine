@@ -105,6 +105,19 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'Sign in to Rootine' })).toBeInTheDocument()
   })
 
+  it('renders the plans route for authenticated users', () => {
+    useAuthStore.getState().setToken('valid-access-token')
+    renderApp('/plans')
+
+    expect(screen.getByRole('heading', { name: 'Grow with your farm' })).toBeInTheDocument()
+  })
+
+  it('protects the plans route for unauthenticated visitors', () => {
+    renderApp('/plans')
+
+    expect(screen.getByRole('heading', { name: 'Sign in to Rootine' })).toBeInTheDocument()
+  })
+
   it('opens the profile page from the main navigation', () => {
     useAuthStore.getState().setToken('valid-access-token')
     renderApp()

@@ -10,6 +10,7 @@ import './MainLayout.css'
 type NavigationIconName = 'map' | 'diagnosis' | 'alerts' | 'profile'
 
 interface NavigationItem {
+  activePaths?: string[]
   badgeSlot?: boolean
   end?: boolean
   icon: NavigationIconName
@@ -27,7 +28,7 @@ const mobileItems: NavigationItem[] = [
   { end: true, icon: 'map', label: 'Map', path: '/' },
   { icon: 'diagnosis', label: 'Diagnose', path: '/diagnosis' },
   { badgeSlot: true, icon: 'alerts', label: 'Alerts', path: '/alerts' },
-  { icon: 'profile', label: 'Profile', path: '/profile' },
+  { activePaths: ['/plans'], icon: 'profile', label: 'Profile', path: '/profile' },
 ]
 
 const navigationIconPaths: Record<NavigationIconName, ReactNode> = {
@@ -105,6 +106,8 @@ function NavigationMenu({
   isAlertsPage: boolean
   markAlertsRead: () => void
 }) {
+  const location = useLocation()
+
   return (
     <nav aria-label={label} className={className}>
       {items.map((item) => (
@@ -116,7 +119,11 @@ function NavigationMenu({
           }
           end={item.end}
           key={item.path}
-          className={({ isActive }) => `${linkClassName}${isActive ? ' nav-link-active' : ''}`}
+          className={({ isActive }) =>
+            `${linkClassName}${
+              isActive || item.activePaths?.includes(location.pathname) ? ' nav-link-active' : ''
+            }`
+          }
           onClick={() => {
             if (item.badgeSlot || isAlertsPage) {
               markAlertsRead()
@@ -142,12 +149,12 @@ function NavigationMenu({
   )
 }
 
-function SidebarProfileChip({ email }: { email?: string }) {
+function SidebarProfileChip({ email, isPlansPage }: { email?: string; isPlansPage: boolean }) {
   return (
     <NavLink
       aria-label={`Profile: ${email ?? 'account'}. Plan unavailable`}
       className={({ isActive }) =>
-        `sidebar-profile-chip${isActive ? ' sidebar-profile-chip-active' : ''}`
+        `sidebar-profile-chip${isActive || isPlansPage ? ' sidebar-profile-chip-active' : ''}`
       }
       to="/profile"
     >
@@ -203,7 +210,10 @@ function MainLayoutContent() {
           markAlertsRead={markAlertsRead}
         />
         <div className="sidebar-footer">
-          <SidebarProfileChip email={userQuery.data?.email} />
+          <SidebarProfileChip
+            email={userQuery.data?.email}
+            isPlansPage={location.pathname === '/plans'}
+          />
           <Button className="sidebar-logout" onClick={signOut} variant="secondary">
             Sign out
           </Button>

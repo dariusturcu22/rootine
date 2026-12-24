@@ -5,6 +5,7 @@ const FOCUSABLE_ELEMENTS =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]'
 
 interface ModalProps {
+  className?: string
   children: ReactNode
   closeLabel?: string
   onClose: () => void
@@ -43,7 +44,14 @@ function trapDialogFocus(event: KeyboardEvent<HTMLDivElement>, dialog: HTMLDivEl
   }
 }
 
-export function Modal({ children, closeLabel = 'Close dialog', onClose, open, title }: ModalProps) {
+export function Modal({
+  children,
+  className = '',
+  closeLabel = 'Close dialog',
+  onClose,
+  open,
+  title,
+}: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
 
@@ -89,7 +97,7 @@ export function Modal({ children, closeLabel = 'Close dialog', onClose, open, ti
       <div
         aria-labelledby={titleId}
         aria-modal="true"
-        className="modal-dialog"
+        className={`modal-dialog${className ? ` ${className}` : ''}`}
         onKeyDown={handleKeyDown}
         ref={dialogRef}
         role="dialog"
