@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useDemoSubscriptionStore } from '../features/subscription/store/demoSubscriptionStore'
 import { MainLayout } from './MainLayout'
 
 const alertStreamState = vi.hoisted(() => ({
@@ -30,6 +31,7 @@ describe('MainLayout navigation', () => {
   beforeEach(() => {
     alertStreamState.receivedCount = 0
     alertStreamState.alerts = []
+    useDemoSubscriptionStore.getState().reset()
   })
 
   it('shows desktop navigation and the profile plan chip', async () => {
@@ -50,11 +52,33 @@ describe('MainLayout navigation', () => {
       'aria-current',
       'page',
     )
-    expect(screen.getByRole('link', { name: /Profile.*Plan unavailable/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Profile.*Current plan: Free/ })).toHaveAttribute(
       'href',
       '/profile',
     )
+    expect(screen.getByText('Free plan')).toBeInTheDocument()
     expect(await screen.findByText('farmer@example.com')).toBeInTheDocument()
+  })
+
+  it('shows the current paid plan in the profile chip', () => {
+    useDemoSubscriptionStore.getState().setSubscription({
+      nextBillingAt: '2027-01-01T00:00:00Z',
+      period: 'monthly',
+      planId: 'plus',
+      state: 'active',
+    })
+    renderLayout()
+
+    expect(screen.getByRole('link', { name: /Current plan: Plus/ })).toHaveTextContent('Plus plan')
+    act(() => {
+      useDemoSubscriptionStore.getState().setSubscription({
+        nextBillingAt: '2027-01-01T00:00:00Z',
+        period: 'monthly',
+        planId: 'plus',
+        state: 'expired',
+      })
+    })
+    expect(screen.getByText('Free plan')).toBeInTheDocument()
   })
 
   it('shows the Rootine logo and account initials in the mobile header', async () => {
@@ -101,6 +125,21 @@ describe('MainLayout navigation', () => {
       '/profile',
     )
     expect(mobileLinks.queryByRole('link', { name: 'Risk', hidden: true })).not.toBeInTheDocument()
+  })
+
+  it('keeps Profile selected while viewing plans', () => {
+    renderLayout('/plans')
+
+    const mobileNavigation = screen.getByRole('navigation', {
+      name: 'Mobile navigation',
+      hidden: true,
+    })
+    expect(
+      within(mobileNavigation).getByRole('link', { name: 'Profile', hidden: true }),
+    ).toHaveClass('nav-link-active')
+    expect(screen.getByRole('link', { name: /Profile: .*Current plan: Free/ })).toHaveClass(
+      'sidebar-profile-chip-active',
+    )
   })
 
   it('shows unread counts in both navs and clears them when Alerts is visited', async () => {

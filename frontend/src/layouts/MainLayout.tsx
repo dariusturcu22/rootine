@@ -5,11 +5,17 @@ import { AlertStreamProvider, useAlertStream } from '../features/alerts/hooks/us
 import { useSignOut } from '../features/auth/hooks'
 import { useCurrentUser } from '../features/profile/api/hooks'
 import { getAvatarInitials } from '../features/profile/utils'
+import { getExamplePlan } from '../features/subscription/plans'
+import {
+  getCurrentPlanId,
+  useDemoSubscriptionStore,
+} from '../features/subscription/store/demoSubscriptionStore'
 import './MainLayout.css'
 
 type NavigationIconName = 'map' | 'diagnosis' | 'alerts' | 'profile'
 
 interface NavigationItem {
+  activePaths?: string[]
   badgeSlot?: boolean
   end?: boolean
   icon: NavigationIconName
@@ -27,7 +33,7 @@ const mobileItems: NavigationItem[] = [
   { end: true, icon: 'map', label: 'Map', path: '/' },
   { icon: 'diagnosis', label: 'Diagnose', path: '/diagnosis' },
   { badgeSlot: true, icon: 'alerts', label: 'Alerts', path: '/alerts' },
-  { icon: 'profile', label: 'Profile', path: '/profile' },
+  { activePaths: ['/plans'], icon: 'profile', label: 'Profile', path: '/profile' },
 ]
 
 const navigationIconPaths: Record<NavigationIconName, ReactNode> = {
@@ -105,6 +111,8 @@ function NavigationMenu({
   isAlertsPage: boolean
   markAlertsRead: () => void
 }) {
+  const location = useLocation()
+
   return (
     <nav aria-label={label} className={className}>
       {items.map((item) => (
@@ -116,7 +124,11 @@ function NavigationMenu({
           }
           end={item.end}
           key={item.path}
-          className={({ isActive }) => `${linkClassName}${isActive ? ' nav-link-active' : ''}`}
+          className={({ isActive }) =>
+            `${linkClassName}${
+              isActive || item.activePaths?.includes(location.pathname) ? ' nav-link-active' : ''
+            }`
+          }
           onClick={() => {
             if (item.badgeSlot || isAlertsPage) {
               markAlertsRead()
@@ -142,12 +154,20 @@ function NavigationMenu({
   )
 }
 
-function SidebarProfileChip({ email }: { email?: string }) {
+function SidebarProfileChip({
+  email,
+  isPlansPage,
+  planName,
+}: {
+  email?: string
+  isPlansPage: boolean
+  planName: string
+}) {
   return (
     <NavLink
-      aria-label={`Profile: ${email ?? 'account'}. Plan unavailable`}
+      aria-label={`Profile: ${email ?? 'account'}. Current plan: ${planName}`}
       className={({ isActive }) =>
-        `sidebar-profile-chip${isActive ? ' sidebar-profile-chip-active' : ''}`
+        `sidebar-profile-chip${isActive || isPlansPage ? ' sidebar-profile-chip-active' : ''}`
       }
       to="/profile"
     >
@@ -158,7 +178,7 @@ function SidebarProfileChip({ email }: { email?: string }) {
         <span className="sidebar-profile-label" title={email}>
           {email ?? 'Profile'}
         </span>
-        <span className="sidebar-plan-label">Plan unavailable</span>
+        <span className="sidebar-plan-label">{planName} plan</span>
       </span>
     </NavLink>
   )
@@ -182,6 +202,8 @@ function MobileAccountChip({ email }: { email?: string }) {
 function MainLayoutContent() {
   const signOut = useSignOut()
   const userQuery = useCurrentUser()
+  const subscription = useDemoSubscriptionStore((state) => state.subscription)
+  const planName = getExamplePlan(getCurrentPlanId(subscription)).name
   const location = useLocation()
   const { receivedCount } = useAlertStream()
   const [lastReadCount, setLastReadCount] = useState(0)
@@ -203,7 +225,11 @@ function MainLayoutContent() {
           markAlertsRead={markAlertsRead}
         />
         <div className="sidebar-footer">
-          <SidebarProfileChip email={userQuery.data?.email} />
+          <SidebarProfileChip
+            email={userQuery.data?.email}
+            isPlansPage={location.pathname === '/plans'}
+            planName={planName}
+          />
           <Button className="sidebar-logout" onClick={signOut} variant="secondary">
             Sign out
           </Button>

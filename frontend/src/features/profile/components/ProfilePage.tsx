@@ -144,11 +144,15 @@ function UnavailableSettings() {
       <div className="profile-setting-row">
         <span className="profile-setting-copy">
           <strong>Plan</strong>
-          <span id="profile-plan-unavailable">Plan details are not available yet.</span>
+          <span id="profile-plan-unavailable">View example plans, prices, and limits.</span>
         </span>
-        <Button aria-describedby="profile-plan-unavailable" className="profile-upgrade" disabled>
-          Upgrade
-        </Button>
+        <Link
+          aria-describedby="profile-plan-unavailable"
+          className="button button-primary profile-upgrade"
+          to="/plans"
+        >
+          View plans
+        </Link>
       </div>
 
       <div className="profile-setting-row">
