@@ -5,7 +5,7 @@ from typing import Any
 
 from fastapi import FastAPI
 
-from app.api import crops, health, predict, risk, threat
+from app.api import crops, health, predict, recommendations, risk, threat
 from app.config import Settings
 from app.inference.classifier import (
     Classifier,
@@ -15,6 +15,7 @@ from app.inference.classifier import (
     load_labels,
     load_metadata,
 )
+from app.inference.recommendations import load_recommendations
 from app.weather.open_meteo_client import OpenMeteoClient
 
 logger = logging.getLogger("rootine.ai-service")
@@ -49,6 +50,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.labels = load_labels(model_dir / "labels.csv")
         app.state.crops = load_crops(model_dir / "crops.json")
         app.state.metadata = load_metadata(model_dir / "metadata.json")
+        app.state.recommendations = load_recommendations(model_dir / "recommendations.json")
         app.state.weather_client = OpenMeteoClient(
             base_url=settings.open_meteo_url,
             archive_url=settings.open_meteo_archive_url,
@@ -62,7 +64,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await app.state.weather_client.aclose()
 
     app = FastAPI(title="Rootine AI service", version="0.1.0", lifespan=lifespan)
-    for module in (health, crops, predict, risk, threat):
+    for module in (health, crops, predict, recommendations, risk, threat):
         app.include_router(module.router)
     return app
 

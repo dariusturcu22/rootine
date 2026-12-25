@@ -1,39 +1,51 @@
 # AI service API
 
-First draft. Only the backend calls this service. It is not reachable from the browser.
+Internal HTTP API called only by the backend; not exposed directly to the browser.
 
-Base URL inside Docker: `http://ai-service:8000`. Locally: `http://localhost:8000`.
+- Base URL inside Docker: `http://ai-service:8000`
+- Base URL locally: `http://localhost:8000`
 
-With `AI_MOCK=true` the service runs in **mock mode** and returns the fixed responses shown below. With `AI_MOCK=false` the service loads `models/plant-v1/model.onnx` and **refuses to start** if the file is missing (download it with `python scripts/download_model.py --tag v0.3.1`). It also refuses to start if the model does not have one output per row of `labels.csv` (38). The 13-class `v0.1.0-demo1` model does not match; the 38-class model is in the `v0.3.1` release, which is the one to download.
+With `AI_MOCK=true` the service runs in **mock mode** and returns fixed responses without loading an ONNX model or calling Open-Meteo. With `AI_MOCK=false` the service loads `models/plant-v1/model.onnx` and **refuses to start** if the file is missing or if the model output count does not match the 38 rows in `labels.csv`.
+
+Download the active model (`v0.3.1`, calibrated & field-fine-tuned MobileNetV3-Large) before running live:
+
+```bash
+cd ai-service
+python scripts/download_model.py --tag v0.3.1
+```
 
 ## GET /health
 
 Response `200`:
 
 ```json
-{ "status": "ok", "model_version": "plant-v1", "mock": false }
+{
+  "status": "ok",
+  "model_version": "plant-v1",
+  "mock": false
+}
 ```
 
-`mock` is `true` when the service runs with `AI_MOCK=true` and returns fixed answers.
+`mock` is `true` when `AI_MOCK=true` and `false` when the ONNX model and live weather rules are active.
 
 ## GET /v1/crops
 
-Lists the crops that are enabled. Data comes from `ai-service/models/plant-v1/labels.csv` and `crops.json`.
+Lists all enabled crops from `ai-service/models/plant-v1/labels.csv` and `crops.json`.
 
-The model knows the 38 PlantVillage classes of 14 crops. Nine crops have at least two classes and are enabled: `apple`, `cherry`, `corn`, `grape`, `peach`, `pepper`, `potato`, `strawberry`, `tomato`. Five crops have only one class in PlantVillage, so a diagnosis cannot choose between anything. They are disabled in `crops.json` and not listed here: `blueberry`, `orange`, `raspberry`, `soybean`, `squash`.
-
-Fields of each crop:
+The model covers all 38 PlantVillage classes across 14 crops:
+- **9 enabled multi-class crops** (both diagnosis and weather risk supported): `apple`, `cherry`, `corn`, `grape`, `peach`, `pepper`, `potato`, `strawberry`, `tomato`.
+- **5 guarded single-class crops** (disabled in `crops.json`, omitted from this endpoint, and rejected by `/v1/predict` with `crop_not_supported`): `blueberry`, `orange`, `raspberry`, `soybean`, `squash`.
 
 | Field | Meaning |
 |---|---|
-| `crop` | Crop name, lowercase (`apple`, `tomato`, ...) |
-| `diagnosis_supported` | `true` if photo diagnosis works for this crop |
-| `weather_supported` | `true` if at least one weather rule exists for this crop |
-| `support_level` | `lab_and_field_tested`, `lab_only` or `not_supported` |
-| `weather_rules` | Names of the weather rules used (`hutton`, `tomcast`, `mills`, `spotts`) |
-| `classes` | Disease names the model can output for this crop, in `labels.csv` order (`healthy` is a class) |
+| `crop` | Lowercase crop identifier (`apple`, `tomato`, ...) |
+| `diagnosis_supported` | `true` if photo diagnosis is enabled for this crop |
+| `weather_supported` | `true` if at least one weather rule is enabled for this crop |
+| `support_level` | `lab_and_field_tested`, `lab_only`, or `not_supported` |
+| `weather_rules` | Active weather rule identifiers (`hutton`, `tomcast`, `mills`, `spotts`, `gubler_thomas`, `foliar_wetness`) |
+| `classes` | Disease class names the model can output for this crop, in `labels.csv` order (including `healthy`) |
 
-Response `200` (two of the nine crops shown):
+Response `200` (two of the nine enabled crops shown):
 
 ```json
 [
@@ -56,37 +68,59 @@ Response `200` (two of the nine crops shown):
 ]
 ```
 
+## GET /v1/recommendations
+
+Returns verified "What to do" guidance (2–3 short English steps, no chemical dosages) keyed by `<crop>_<disease>` for every class of the 9 enabled crops. Data comes from `ai-service/models/plant-v1/recommendations.json` (each entry cites its agronomic source on disk). The frontend displays a short disclaimer underneath (*"A suggestion, not a lab result."*).
+
+Response `200` (excerpt):
+
+```json
+{
+  "potato_early_blight": [
+    "Remove heavily affected lower leaves and keep them away from healthy rows.",
+    "Water at the base early in the day so foliage dries quickly.",
+    "Check nearby plants and take a new photo in 3 to 5 days."
+  ],
+  "tomato_late_blight": [
+    "Remove and bag affected leaves or severely blighted plants immediately.",
+    "Inspect nearby tomato and potato plants the same day for rapid spread.",
+    "Avoid overhead watering and take a follow-up photo within 2 to 3 days."
+  ]
+}
+```
+
 ## POST /v1/predict
 
 Request: `multipart/form-data`
 
 | Part | Required | Meaning |
 |---|---|---|
-| `image` | yes | The leaf photo, at most 10 MB |
-| `crop` | no | The crop of the parcel, compared without case and surrounding spaces. Without it the prediction is not masked |
+| `image` | yes | Leaf photo, maximum 10 MB (EXIF orientation applied automatically) |
+| `crop` | no | Parcel crop name (case-insensitive, trimmed). When provided, predictions are masked to that crop's classes |
 
 Response `200`:
 
 | Field | Values |
 |---|---|
 | `status` | `confident`, `unsure`, `invalid_image`, `crop_not_supported` |
-| `crop` | The crop used. Without `crop` in the request, the crop of the best prediction (mock: `tomato`) |
-| `crop_check` | `ok`, `mismatch`, or `null` when no check was possible (`invalid_image`, `crop_not_supported`) |
-| `top_predictions` | Up to 3 items: `label` (`<crop>_<disease>`), `disease`, `probability` (0 to 1). Empty list when `status` is `invalid_image` or `crop_not_supported` |
+| `crop` | Normalized crop used. Without `crop` in the request, the crop of the top unmasked class (`tomato` in mock mode) |
+| `crop_check` | `ok`, `mismatch`, or `null` when no inference ran (`invalid_image`, `crop_not_supported`) |
+| `top_predictions` | Up to 3 items: `{ "label": "<crop>_<disease>", "disease": "<disease>", "probability": 0..1 }`. Empty list for `invalid_image` or `crop_not_supported` |
+| `recommendations` | 2–3 actionable English steps for `top_predictions[0].label` when `status` is `confident` and `crop_check` is `ok`. Empty list `[]` on `unsure`, `mismatch`, `invalid_image`, or `crop_not_supported` |
+| `support_level` | `lab_and_field_tested`, `lab_only`, or `not_supported` |
+| `model_version` | Model identifier from `metadata.json` (e.g. `plant-v1`) |
 
-How the answer is built:
+How predictions and flags are computed (`v0.3.1` calibration parameters from `metadata.json`):
 
-- The model returns one score for each of the 38 classes. Score number `i` belongs to the row with `class_id` = `i` in `labels.csv`. At startup the service refuses to run a model whose number of outputs is not the number of rows in `labels.csv` (for example the 13-class Demo 1 model).
-- With `crop`, only the classes of that crop can win: the probabilities are recomputed over that crop's classes only.
-- Without `crop`, all 38 classes can win, so `crop` in the answer can also be a crop that is not enabled (for example `blueberry`). `support_level` is then `not_supported`.
-- `crop_check` is `mismatch` when the classes of the requested crop together get less than `crop_match_threshold` from `metadata.json` (0.5 when that key is missing) of the probability before masking, after the temperature is applied (the photo does not look like that crop). It does not change `status`. Without `crop`, `crop_check` is `ok`.
-- `status` is `unsure` when the best probability is below `confidence_threshold` from `metadata.json`, or below 0.60 when that key is missing.
-- `invalid_image` is returned for a file that is not a readable image, a file larger than 10 MB, and an image with too many pixels (decompression bomb). The EXIF orientation of a photo is applied before resizing.
-- A crop that is unknown, disabled, or without diagnosis support gives `crop_not_supported` before any inference. This includes the five single-class crops (`blueberry`, `orange`, `raspberry`, `soybean`, `squash`).
-| `support_level` | `lab_and_field_tested`, `lab_only`, `not_supported` |
-| `model_version` | For example `plant-v1` |
+- Logits across all 38 classes are temperature-scaled (`temperature = 1.5167`) before softmax.
+- With `crop`, softmax is recomputed strictly over that crop's classes so only valid diseases for the parcel crop can win.
+- Without `crop`, all 38 classes compete; if a disabled single-class crop wins, `support_level` is `not_supported` and `crop_check` is `ok`.
+- `crop_check` is `mismatch` when the requested crop's classes collectively receive less than `crop_match_threshold` (`0.1` in `v0.3.1`, default `0.5` if omitted) of the pre-masking calibrated probability. `mismatch` does not alter `status`, but clears `recommendations` to `[]` to avoid misleading advice.
+- `status` is `unsure` when the top prediction probability is below `confidence_threshold` (`0.6` in `v0.3.1`); `recommendations` is `[]`.
+- `invalid_image` is returned for unreadable files, uploads larger than 10 MB, or decompression-bomb images.
+- `crop_not_supported` is returned before running inference for unknown crops or the 5 guarded single-class crops (`blueberry`, `orange`, `raspberry`, `soybean`, `squash`).
 
-Example (`status` = `confident`, request with `crop=potato`):
+Example — `confident` (`crop=potato`):
 
 ```json
 {
@@ -98,19 +132,43 @@ Example (`status` = `confident`, request with `crop=potato`):
     { "label": "potato_late_blight", "disease": "late_blight", "probability": 0.05 },
     { "label": "potato_healthy", "disease": "healthy", "probability": 0.03 }
   ],
+  "recommendations": [
+    "Remove heavily affected lower leaves and keep them away from healthy rows.",
+    "Water at the base early in the day so foliage dries quickly.",
+    "Check nearby plants and take a new photo in 3 to 5 days."
+  ],
   "support_level": "lab_only",
   "model_version": "plant-v1"
 }
 ```
 
-Example (`crop=banana`):
+Example — wrong crop warning (`crop_check = "mismatch"`, `crop=apple` on a non-apple leaf):
+
+```json
+{
+  "status": "confident",
+  "crop": "apple",
+  "crop_check": "mismatch",
+  "top_predictions": [
+    { "label": "apple_black_rot", "disease": "black_rot", "probability": 0.6384 },
+    { "label": "apple_apple_scab", "disease": "apple_scab", "probability": 0.1516 },
+    { "label": "apple_healthy", "disease": "healthy", "probability": 0.1242 }
+  ],
+  "recommendations": [],
+  "support_level": "lab_only",
+  "model_version": "plant-v1"
+}
+```
+
+Example — guarded single-class or unknown crop (`crop=blueberry` or `crop=banana`):
 
 ```json
 {
   "status": "crop_not_supported",
-  "crop": "banana",
+  "crop": "blueberry",
   "crop_check": null,
   "top_predictions": [],
+  "recommendations": [],
   "support_level": "not_supported",
   "model_version": "plant-v1"
 }
@@ -118,50 +176,98 @@ Example (`crop=banana`):
 
 ## POST /v1/risk
 
-Weather-based disease risk for one location and crop. The AI service fetches 14 days of hourly weather from Open-Meteo itself (cached for 1 hour) and runs the crop weather rules (`hutton` for potato and tomato `late_blight`, `tomcast` for tomato `early_blight` and `septoria_leaf_spot`). Hutton applies to tomato as well because the same pathogen (*Phytophthora infestans*) causes late blight on both crops under the same temperature and humidity thresholds.
+Weather-based disease risk for a parcel location and crop. The service fetches 14 days of hourly weather from Open-Meteo (`Europe/Bucharest` timezone: 7 past days + 7 forecast days, or `replay_date - 7d` through `replay_date + 6d` from the Open-Meteo archive API when `replay_date` is set).
+
+Caching and concurrency:
+- Responses are cached in memory for `CACHE_TTL` seconds (default `3600` = 1 hour) keyed by `(round(latitude, 2), round(longitude, 2), replay_date | "live")`.
+- Concurrent requests sharing the same rounded coordinate key are coalesced via per-key `asyncio.Lock`, preventing redundant Open-Meteo calls during multi-parcel polling.
+
+Active weather rules by enabled crop:
+
+| Crop | Rule(s) | Modelled disease(s) |
+|---|---|---|
+| `apple` | `mills` | `apple_scab` |
+| `cherry` | `gubler_thomas` | `powdery_mildew` |
+| `corn` | `foliar_wetness` | `cercospora_leaf_spot_gray_leaf_spot`, `common_rust` |
+| `grape` | `spotts` | `black_rot` |
+| `peach` | `foliar_wetness` | `bacterial_spot` |
+| `pepper` | `foliar_wetness` | `bacterial_spot` |
+| `potato` | `hutton` | `late_blight` |
+| `strawberry` | `foliar_wetness` | `leaf_scorch` |
+| `tomato` | `hutton`, `tomcast` | `late_blight`, `early_blight`, `septoria_leaf_spot` |
 
 Request (JSON):
 
 ```json
-{ "latitude": 46.77, "longitude": 23.59, "crop": "potato", "replay_date": "2026-06-20" }
+{
+  "latitude": 46.77,
+  "longitude": 23.59,
+  "crop": "tomato",
+  "replay_date": "2026-06-20"
+}
 ```
 
-`replay_date` is optional. When set, the risk is computed as if that day was today.
-
-Validation: `latitude` from -90 to 90, `longitude` from -180 to 180. A bad value returns `422`. If Open-Meteo cannot be reached after retries, the endpoint returns `502`.
+`replay_date` is optional (`YYYY-MM-DD`). Validation requires `-90 <= latitude <= 90` and `-180 <= longitude <= 180` (otherwise HTTP `422`). Upstream Open-Meteo failures after retries return HTTP `502`.
 
 Response `200`:
 
 | Field | Meaning |
 |---|---|
-| `crop` | The crop from the request |
-| `level` | `low`, `medium`, `high` or `not_modelled` |
-| `risk_index` | 0 to 100, display scale |
-| `reason` | Plain text explanation |
-| `diseases` | List of `disease`, `model` (rule name), `level`, `risk_index` |
-| `generated_at` | ISO 8601 UTC time |
+| `crop` | Crop from the request |
+| `level` | Overall risk level: `low`, `medium`, `high`, or `not_modelled` |
+| `risk_index` | Overall 0–100 display index (maximum across active rules for the crop) |
+| `reason` | Concise plain-text explanation summarizing the weather conditions driving the level |
+| `diseases` | Per-disease breakdown: `{ "disease", "model", "level", "risk_index" }` |
+| `generated_at` | ISO 8601 UTC timestamp |
 
-Example (mock):
+Example — live `low` risk (`crop=apple`):
 
 ```json
 {
-  "crop": "potato",
-  "level": "medium",
-  "risk_index": 42,
-  "reason": "Mock response: fixed medium risk, real weather rules are not implemented yet.",
+  "crop": "apple",
+  "level": "low",
+  "risk_index": 5,
+  "reason": "Low apple risk — apple scab: no sustained leaf-wetness period above infection thresholds.",
   "diseases": [
-    { "disease": "late_blight", "model": "hutton", "level": "medium", "risk_index": 42 }
+    { "disease": "apple_scab", "model": "mills", "level": "low", "risk_index": 5 }
   ],
-  "generated_at": "2026-11-01T06:00:00Z"
+  "generated_at": "2026-12-10T07:00:00Z"
 }
 ```
 
-For a crop without a weather model, `level` is `not_modelled`, `risk_index` is `0` and `diseases` is empty.
+For a crop without a weather model, `level` is `not_modelled`, `risk_index` is `0`, and `diseases` is empty.
 
 ## POST /v1/threat
 
-Later. The mock returns a fixed answer:
+Placeholder for regional outbreak threat aggregation. Currently returns a fixed mock response:
 
 ```json
-{ "level": "low", "reason": "Mock response: threat level is not implemented yet." }
+{
+  "level": "low",
+  "reason": "Mock response: threat level is not implemented yet."
+}
 ```
+
+## Planned contract: POST /v1/explain (ML-31)
+
+Agreed contract for on-demand visual diagnosis heatmaps ("Show what the model looked at"). Not implemented yet; scheduled for ML-31. Computed only on demand using ONNX Runtime (no PyTorch in `ai-service`) so `POST /v1/predict` latency is unaffected.
+
+Request: `multipart/form-data`
+
+| Part | Required | Meaning |
+|---|---|---|
+| `image` | yes | Original leaf photo, maximum 10 MB (EXIF orientation applied automatically) |
+| `crop` | no | Parcel crop name (case-insensitive, trimmed), same normalization as `/v1/predict` |
+| `target_label` | no | Specific `<crop>_<disease>` label to explain (e.g. `tomato_late_blight`). Defaults to the model's top predicted class for `crop` |
+
+Response `200`:
+- `Content-Type: image/png` — binary transparent RGBA PNG heatmap layer sized to the oriented input image, ready to overlay on top of the original leaf photo in the UI (or cached on disk by the backend per diagnosis ID).
+- Response headers:
+  - `X-Explain-Method`: `gradcam`, `occlusion`, or `mock`
+  - `X-Target-Label`: the `<crop>_<disease>` label explained
+  - `X-Model-Version`: model version from `metadata.json` (e.g. `plant-v1`)
+- In `AI_MOCK=true`, returns a valid deterministic transparent PNG overlay so backend and frontend can integrate before ML-31 lands.
+
+Error responses (JSON, non-200 so the backend never stores an error body as a PNG):
+- `400`: `{ "code": "invalid_image", "detail": "..." }` for unreadable files, uploads > 10 MB, or decompression-bomb images.
+- `422`: `{ "code": "crop_not_supported" | "unknown_target_label", "detail": "..." }` for unsupported/disabled crops or a `target_label` not in `labels.csv`.
