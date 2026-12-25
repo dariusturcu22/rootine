@@ -6,6 +6,7 @@ from fastapi.concurrency import run_in_threadpool
 from starlette.datastructures import State
 
 from app.inference.preprocess import InvalidImageError, preprocess_image
+from app.inference.recommendations import recommendations_for
 from app.schemas import Prediction, PredictResponse
 
 router = APIRouter()
@@ -45,6 +46,7 @@ def empty_response(
         crop=crop,
         crop_check=None,
         top_predictions=[],
+        recommendations=[],
         support_level="not_supported",
         model_version=version,
     )
@@ -52,14 +54,16 @@ def empty_response(
 
 def mock_response(state: State, crop: str | None, version: str) -> PredictResponse:
     chosen_crop = crop or MOCK_DEFAULT_CROP
+    top_predictions = [
+        Prediction(label=f"{chosen_crop}_{disease}", disease=disease, probability=probability)
+        for disease, probability in MOCK_PREDICTIONS
+    ]
     return PredictResponse(
         status="confident",
         crop=chosen_crop,
         crop_check="ok",
-        top_predictions=[
-            Prediction(label=f"{chosen_crop}_{disease}", disease=disease, probability=probability)
-            for disease, probability in MOCK_PREDICTIONS
-        ],
+        top_predictions=top_predictions,
+        recommendations=recommendations_for(state.recommendations, top_predictions[0].label),
         support_level=state.crops[chosen_crop].support_level,
         model_version=version,
     )
@@ -84,11 +88,17 @@ async def predict(
     if state.classifier is None:
         return mock_response(state, requested_crop, version)
     result = await run_in_threadpool(state.classifier.predict, tensor, requested_crop)
+    recs = (
+        recommendations_for(state.recommendations, result.top_predictions[0].label)
+        if result.status == "confident" and result.crop_check == "ok" and result.top_predictions
+        else []
+    )
     return PredictResponse(
         status=result.status,
         crop=result.crop,
         crop_check=result.crop_check,
         top_predictions=result.top_predictions,
+        recommendations=recs,
         support_level=state.crops[result.crop].support_level,
         model_version=version,
     )
