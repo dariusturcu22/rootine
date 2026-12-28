@@ -67,7 +67,7 @@
   height: 10px;
   overflow: hidden;
   border-radius: 999px;
-  background: #e4e8e3;
+  background: var(--color-alert-progress-track);
 }
 
 .risk-index-fill {
@@ -77,15 +77,15 @@
 }
 
 .risk-index-fill-high {
-  background: #b9534b;
+  background: var(--color-risk-high);
 }
 
 .risk-index-fill-medium {
-  background: #d3b333;
+  background: var(--color-risk-medium);
 }
 
 .risk-index-fill-low {
-  background: #63a775;
+  background: var(--color-risk-low);
 }
 
 .risk-reason {
@@ -145,22 +145,22 @@
 }
 
 .disease-risk-high {
-  background: #f7e5e2;
-  color: #983d35;
+  background: var(--color-risk-high-surface);
+  color: var(--color-risk-high-text);
 }
 
 .disease-risk-medium {
-  background: #fbf2cc;
-  color: #80630b;
+  background: var(--color-risk-medium-surface);
+  color: var(--color-risk-medium-text);
 }
 
 .disease-risk-low {
-  background: #e2f0e5;
-  color: #347b47;
+  background: var(--color-risk-low-surface);
+  color: var(--color-risk-low-text);
 }
 
 .disease-risk-not_modelled {
-  background: #ecefec;
+  background: var(--color-risk-unavailable-surface);
   color: var(--color-muted);
 }
 
@@ -185,5 +185,5 @@
 }
 
 .risk-no-result-error {
-  color: #8d3022;
+  color: var(--color-danger-text);
 }

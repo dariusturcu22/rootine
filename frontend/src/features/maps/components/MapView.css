@@ -648,7 +648,12 @@
   }
 
   .map-risk-legend {
-    display: none;
+    top: calc(var(--map-control-offset) + var(--map-toggle-height) + var(--space-2));
+    right: var(--map-control-rail);
+    bottom: auto;
+    left: var(--map-control-rail);
+    max-width: none;
+    border-radius: var(--radius-md);
   }
 }
 

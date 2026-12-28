@@ -611,7 +611,10 @@ describe('MapView legend and zoom', () => {
       'data-color',
       'var(--color-green)',
     )
-    expect(screen.getAllByTestId('parcel-polygon')[0]).toHaveAttribute('data-color', '#C5E1A5')
+    expect(screen.getAllByTestId('parcel-polygon')[0]).toHaveAttribute(
+      'data-color',
+      'var(--color-light-green)',
+    )
     await user.click(screen.getByRole('switch', { name: 'Risk map' }))
     expect(screen.getByLabelText('Risk level legend')).toBeInTheDocument()
   })

@@ -1,8 +1,8 @@
 import type { RiskLevel } from '../../../lib/apiClient'
 
 export const PARCEL_PATH_OPTIONS = {
-  color: '#2E7D32',
-  fillColor: '#C5E1A5',
+  color: 'var(--color-green)',
+  fillColor: 'var(--color-light-green)',
   fillOpacity: 0.55,
 }
 
