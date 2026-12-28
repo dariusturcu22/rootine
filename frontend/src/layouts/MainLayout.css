@@ -17,7 +17,7 @@
   gap: var(--space-6);
   padding: var(--space-6) var(--space-4);
   border-right: 1px solid var(--color-border);
-  border-radius: 0 var(--radius-xl) var(--radius-xl) 0;
+  border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
   background: var(--color-bark);
   color: var(--color-surface);
   overflow-y: auto;
@@ -300,6 +300,7 @@
   .mobile-bottom-nav {
     position: fixed;
     z-index: 10;
+    isolation: isolate;
     right: 0;
     bottom: 0;
     left: 0;
@@ -313,8 +314,35 @@
     box-shadow: var(--shadow-md);
   }
 
+  .mobile-bottom-nav::before {
+    position: absolute;
+    z-index: 0;
+    top: var(--space-2);
+    bottom: calc(var(--space-2) + env(safe-area-inset-bottom));
+    left: var(--space-2);
+    width: calc(25% - var(--space-1));
+    border-radius: var(--radius-lg);
+    background: rgb(255 255 255 / 16%);
+    content: '';
+    pointer-events: none;
+    transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .mobile-bottom-nav:has(.mobile-nav-link:nth-child(2).nav-link-active)::before {
+    transform: translateX(100%);
+  }
+
+  .mobile-bottom-nav:has(.mobile-nav-link:nth-child(3).nav-link-active)::before {
+    transform: translateX(200%);
+  }
+
+  .mobile-bottom-nav:has(.mobile-nav-link:nth-child(4).nav-link-active)::before {
+    transform: translateX(300%);
+  }
+
   .mobile-nav-link {
     position: relative;
+    z-index: 1;
     display: flex;
     min-width: 0;
     min-height: var(--mobile-navigation-height);
@@ -331,7 +359,7 @@
   }
 
   .mobile-nav-link.nav-link-active {
-    background: rgb(255 255 255 / 16%);
+    background: var(--color-transparent);
     color: var(--color-surface);
   }
 
@@ -370,7 +398,8 @@
   .nav-link,
   .sidebar-profile-chip,
   .sidebar-logout,
-  .mobile-account-chip {
+  .mobile-account-chip,
+  .mobile-bottom-nav::before {
     transition: none;
   }
 }

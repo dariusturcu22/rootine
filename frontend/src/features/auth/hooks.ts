@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
+import { useDemoSubscriptionStore } from '../subscription/store/demoSubscriptionStore'
 import { useAuthStore } from './store/authStore'
 
 export function useSignOut() {
@@ -10,6 +11,7 @@ export function useSignOut() {
   return () => {
     queryClient.clear()
     clearToken()
+    useDemoSubscriptionStore.getState().reset()
     navigate('/login', { replace: true })
   }
 }

@@ -156,7 +156,7 @@ describe('ProfilePage', () => {
     expect(diagnosisRequests).toBe(2)
   })
 
-  it('shows unsupported account settings as disabled with explanations', async () => {
+  it('shows unsupported account settings and links to the example plans', async () => {
     useAuthStore.getState().setToken('profile-token')
     installProfileHandlers([], [])
 
@@ -165,8 +165,8 @@ describe('ProfilePage', () => {
 
     expect(screen.getByRole('button', { name: /Password/ })).toBeDisabled()
     expect(screen.getByText('Password changes are not available yet.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Upgrade' })).toBeDisabled()
-    expect(screen.getByText('Plan details are not available yet.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'View plans' })).toHaveAttribute('href', '/plans')
+    expect(screen.getByText('View example plans, prices, and limits.')).toBeInTheDocument()
 
     const emailAlertsSwitch = screen.getByRole('switch', { name: 'Not available yet' })
     expect(emailAlertsSwitch).toBeDisabled()
