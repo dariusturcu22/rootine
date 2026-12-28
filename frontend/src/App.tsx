@@ -2,7 +2,6 @@ import { useEffect } from 'react'
 import { Navigate, Outlet, Route, Routes, useNavigate } from 'react-router'
 import { MapView } from './features/maps/components/MapView'
 import { DiagnosisPage } from './features/diagnosis/components/DiagnosisPage'
-import { RiskView } from './features/weather/components/RiskView'
 import { AlertsPage } from './features/alerts/components/AlertsPage'
 import { LoginPage } from './features/auth/components/LoginPage'
 import { ForgotPasswordPage } from './features/auth/components/ForgotPasswordPage'
@@ -43,7 +42,7 @@ export default function App() {
       <Route element={<RequireAuth />}>
         <Route element={<MainLayout />}>
           <Route index element={<MapView />} />
-          <Route path="/risk" element={<RiskView />} />
+          <Route path="/risk" element={<Navigate to="/" replace />} />
           <Route path="/diagnosis" element={<DiagnosisPage />} />
           <Route path="/alerts" element={<AlertsPage />} />
           <Route path="/profile" element={<ProfilePage />} />

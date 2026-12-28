@@ -96,6 +96,18 @@ describe('MainLayout navigation', () => {
     expect(within(accountLink).getByText('F')).toBeInTheDocument()
   })
 
+  it('uses the full map layout only on the map route', () => {
+    renderLayout()
+
+    expect(screen.getByRole('main')).toHaveClass('app-main-map')
+    fireEvent.click(
+      within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', {
+        name: 'Diagnose',
+      }),
+    )
+    expect(screen.getByRole('main')).not.toHaveClass('app-main-map')
+  })
+
   it('shows four mobile destinations and reserves an empty alerts badge slot', () => {
     renderLayout('/alerts')
 

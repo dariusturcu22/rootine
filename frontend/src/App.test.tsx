@@ -15,10 +15,6 @@ vi.mock('./features/profile/components/ProfilePage', () => ({
   ProfilePage: () => <section aria-label="Profile page" />,
 }))
 
-vi.mock('./features/weather/components/RiskView', () => ({
-  RiskView: () => <section aria-label="Risk page" />,
-}))
-
 vi.mock('./features/alerts/hooks/useAlertStream', () => ({
   AlertStreamProvider: ({ children }: { children: import('react').ReactNode }) => children,
   useAlertStream: () => ({
@@ -81,11 +77,11 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'Sign in to Rootine' })).toBeInTheDocument()
   })
 
-  it('keeps the risk page reachable directly', () => {
+  it('redirects old risk links to the map', () => {
     useAuthStore.getState().setToken('valid-access-token')
     renderApp('/risk')
 
-    expect(screen.getByLabelText('Risk page')).toBeInTheDocument()
+    expect(screen.getByLabelText('Map of Romania')).toBeInTheDocument()
   })
 
   it('renders the layout after a token is present', () => {
