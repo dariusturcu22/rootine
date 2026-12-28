@@ -1,0 +1,62 @@
+Field benchmark dataset distribution
+==================================
+Total kept: 1519 (from 1779 candidates)
+Quality rejected: 4
+SHA-256 duplicates / train leaks: 20
+PlantVillage dhash leaks (<= 6): 148
+Internal dhash duplicates (<= 4): 88
+
+By source and license:
+  bugwood                (CC BY 3.0 US): 24
+  corn_hf                (CC BY 4.0   ): 6
+  inaturalist            (CC BY 4.0   ): 43
+  inaturalist            (CC BY-NC 4.0): 328
+  inaturalist            (CC0 1.0     ): 11
+  mendeley_tomato        (CC BY 4.0   ): 259
+  pepper_mendeley        (CC BY 4.0   ): 46
+  plantcity              (CC BY-NC 4.0): 706
+  potato_bari            (CC BY 4.0   ): 23
+  strawberry_mendeley    (CC BY 4.0   ): 59
+  tomato_sylhet          (CC0 1.0     ): 14
+
+By crop:
+  apple         : 148
+  cherry        : 102
+  corn          : 129
+  grape         : 106
+  peach         : 74
+  pepper        : 49
+  potato        : 122
+  strawberry    : 83
+  tomato        : 706
+
+By class_id:
+   0 apple        apple_scab                                : 49
+   2 apple        cedar_apple_rust                          : 47
+   3 apple        healthy                                   : 52
+   5 cherry       powdery_mildew                            : 47
+   6 cherry       healthy                                   : 55
+   7 corn         cercospora_leaf_spot_gray_leaf_spot       : 52
+   8 corn         common_rust                               : 14
+   9 corn         northern_leaf_blight                      : 7
+  10 corn         healthy                                   : 56
+  11 grape        black_rot                                 : 47
+  14 grape        healthy                                   : 59
+  16 peach        bacterial_spot                            : 18
+  17 peach        healthy                                   : 56
+  18 pepper       bacterial_spot                            : 3
+  19 pepper       healthy                                   : 46
+  20 potato       early_blight                              : 10
+  21 potato       late_blight                               : 48
+  22 potato       healthy                                   : 64
+  26 strawberry   leaf_scorch                               : 24
+  27 strawberry   healthy                                   : 59
+  28 tomato       bacterial_spot                            : 89
+  29 tomato       early_blight                              : 113
+  30 tomato       late_blight                               : 88
+  31 tomato       leaf_mold                                 : 110
+  32 tomato       septoria_leaf_spot                        : 48
+  33 tomato       spider_mites two-spotted_spider_mite      : 63
+  34 tomato       target_spot                               : 18
+  35 tomato       tomato_yellow_leaf_curl_virus             : 61
+  37 tomato       healthy                                   : 116

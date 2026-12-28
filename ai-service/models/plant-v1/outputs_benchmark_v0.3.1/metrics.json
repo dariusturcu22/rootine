@@ -1,0 +1,1041 @@
+{
+  "model": "v0.3.1",
+  "lab": {
+    "model": "v0.3.1",
+    "manifest": "splits_all_38c.csv (split=test)",
+    "photos": 6170,
+    "crop_given": {
+      "photos": 6170,
+      "accuracy": 0.994,
+      "macro_f1": 0.9926
+    },
+    "crop_unknown": {
+      "photos": 6170,
+      "accuracy": 0.993,
+      "macro_f1": 0.9909,
+      "crop_accuracy": 0.9989
+    },
+    "crop_check": {
+      "false_alarm_rate": 0.0008,
+      "wrong_crop_detection_rate": 0.9995
+    },
+    "confidence": {
+      "calibration_error": 0.003,
+      "confident_share": 0.9963,
+      "accuracy_when_confident": 0.9951,
+      "accuracy_when_unsure": 0.6957
+    },
+    "per_crop_crop_given": {
+      "apple": {
+        "photos": 471,
+        "accuracy": 0.9979,
+        "macro_f1": 0.998,
+        "support": 471,
+        "crop_check_mismatch_rate": 0.0,
+        "wrong_crop_mismatch_rate": 0.9979,
+        "top_confusions": [
+          {
+            "true": "apple_apple_scab",
+            "predicted": "apple_healthy",
+            "photos": 1
+          }
+        ]
+      },
+      "cherry": {
+        "photos": 258,
+        "accuracy": 1.0,
+        "macro_f1": 1.0,
+        "support": 258,
+        "crop_check_mismatch_rate": 0.0,
+        "wrong_crop_mismatch_rate": 1.0,
+        "top_confusions": []
+      },
+      "corn": {
+        "photos": 572,
+        "accuracy": 0.9843,
+        "macro_f1": 0.977,
+        "support": 572,
+        "crop_check_mismatch_rate": 0.0,
+        "wrong_crop_mismatch_rate": 1.0,
+        "top_confusions": [
+          {
+            "true": "corn_northern_leaf_blight",
+            "predicted": "corn_cercospora_leaf_spot_gray_leaf_spot",
+            "photos": 8
+          },
+          {
+            "true": "corn_cercospora_leaf_spot_gray_leaf_spot",
+            "predicted": "corn_northern_leaf_blight",
+            "photos": 1
+          }
+        ]
+      },
+      "grape": {
+        "photos": 595,
+        "accuracy": 1.0,
+        "macro_f1": 1.0,
+        "support": 595,
+        "crop_check_mismatch_rate": 0.0,
+        "wrong_crop_mismatch_rate": 1.0,
+        "top_confusions": []
+      },
+      "peach": {
+        "photos": 499,
+        "accuracy": 1.0,
+        "macro_f1": 1.0,
+        "support": 499,
+        "crop_check_mismatch_rate": 0.0,
+        "wrong_crop_mismatch_rate": 1.0,
+        "top_confusions": []
+      },
+      "pepper": {
+        "photos": 427,
+        "accuracy": 0.9813,
+        "macro_f1": 0.9777,
+        "support": 427,
+        "crop_check_mismatch_rate": 0.0094,
+        "wrong_crop_mismatch_rate": 0.9977,
+        "top_confusions": [
+          {
+            "true": "pepper_healthy",
+            "predicted": "pepper_bacterial_spot",
+            "photos": 8
+          }
+        ]
+      },
+      "potato": {
+        "photos": 324,
+        "accuracy": 1.0,
+        "macro_f1": 1.0,
+        "support": 324,
+        "crop_check_mismatch_rate": 0.0,
+        "wrong_crop_mismatch_rate": 1.0,
+        "top_confusions": []
+      },
+      "strawberry": {
+        "photos": 284,
+        "accuracy": 1.0,
+        "macro_f1": 1.0,
+        "support": 284,
+        "crop_check_mismatch_rate": 0.0,
+        "wrong_crop_mismatch_rate": 1.0,
+        "top_confusions": []
+      },
+      "tomato": {
+        "photos": 2740,
+        "accuracy": 0.9931,
+        "macro_f1": 0.9899,
+        "support": 2740,
+        "crop_check_mismatch_rate": 0.0004,
+        "wrong_crop_mismatch_rate": 0.9996,
+        "top_confusions": [
+          {
+            "true": "tomato_septoria_leaf_spot",
+            "predicted": "tomato_early_blight",
+            "photos": 4
+          },
+          {
+            "true": "tomato_target_spot",
+            "predicted": "tomato_spider_mites two-spotted_spider_mite",
+            "photos": 3
+          },
+          {
+            "true": "tomato_early_blight",
+            "predicted": "tomato_late_blight",
+            "photos": 2
+          }
+        ]
+      }
+    },
+    "per_crop_crop_unknown": {
+      "apple": {
+        "photos": 471,
+        "accuracy": 0.9979,
+        "macro_f1": 0.998,
+        "support": 471,
+        "crop_check_mismatch_rate": 0.0,
+        "wrong_crop_mismatch_rate": 0.9979,
+        "top_confusions": [
+          {
+            "true": "apple_apple_scab",
+            "predicted": "apple_healthy",
+            "photos": 1
+          }
+        ]
+      },
+      "cherry": {
+        "photos": 258,
+        "accuracy": 1.0,
+        "macro_f1": 1.0,
+        "support": 258,
+        "crop_check_mismatch_rate": 0.0,
+        "wrong_crop_mismatch_rate": 1.0,
+        "top_confusions": []
+      },
+      "corn": {
+        "photos": 572,
+        "accuracy": 0.9843,
+        "macro_f1": 0.977,
+        "support": 572,
+        "crop_check_mismatch_rate": 0.0,
+        "wrong_crop_mismatch_rate": 1.0,
+        "top_confusions": [
+          {
+            "true": "corn_northern_leaf_blight",
+            "predicted": "corn_cercospora_leaf_spot_gray_leaf_spot",
+            "photos": 8
+          },
+          {
+            "true": "corn_cercospora_leaf_spot_gray_leaf_spot",
+            "predicted": "corn_northern_leaf_blight",
+            "photos": 1
+          }
+        ]
+      },
+      "grape": {
+        "photos": 595,
+        "accuracy": 1.0,
+        "macro_f1": 1.0,
+        "support": 595,
+        "crop_check_mismatch_rate": 0.0,
+        "wrong_crop_mismatch_rate": 1.0,
+        "top_confusions": []
+      },
+      "peach": {
+        "photos": 499,
+        "accuracy": 0.998,
+        "macro_f1": 0.9994,
+        "support": 499,
+        "crop_check_mismatch_rate": 0.0,
+        "wrong_crop_mismatch_rate": 1.0,
+        "top_confusions": [
+          {
+            "true": "peach_bacterial_spot",
+            "predicted": "tomato_early_blight",
+            "photos": 1
+          }
+        ]
+      },
+      "pepper": {
+        "photos": 427,
+        "accuracy": 0.9696,
+        "macro_f1": 0.9687,
+        "support": 427,
+        "crop_check_mismatch_rate": 0.0094,
+        "wrong_crop_mismatch_rate": 0.9977,
+        "top_confusions": [
+          {
+            "true": "pepper_healthy",
+            "predicted": "pepper_bacterial_spot",
+            "photos": 8
+          },
+          {
+            "true": "pepper_bacterial_spot",
+            "predicted": "apple_black_rot",
+            "photos": 4
+          },
+          {
+            "true": "pepper_healthy",
+            "predicted": "potato_healthy",
+            "photos": 1
+          }
+        ]
+      },
+      "potato": {
+        "photos": 324,
+        "accuracy": 1.0,
+        "macro_f1": 1.0,
+        "support": 324,
+        "crop_check_mismatch_rate": 0.0,
+        "wrong_crop_mismatch_rate": 1.0,
+        "top_confusions": []
+      },
+      "strawberry": {
+        "photos": 284,
+        "accuracy": 1.0,
+        "macro_f1": 1.0,
+        "support": 284,
+        "crop_check_mismatch_rate": 0.0,
+        "wrong_crop_mismatch_rate": 1.0,
+        "top_confusions": []
+      },
+      "tomato": {
+        "photos": 2740,
+        "accuracy": 0.9931,
+        "macro_f1": 0.9901,
+        "support": 2740,
+        "crop_check_mismatch_rate": 0.0004,
+        "wrong_crop_mismatch_rate": 0.9996,
+        "top_confusions": [
+          {
+            "true": "tomato_septoria_leaf_spot",
+            "predicted": "tomato_early_blight",
+            "photos": 4
+          },
+          {
+            "true": "tomato_target_spot",
+            "predicted": "tomato_spider_mites two-spotted_spider_mite",
+            "photos": 3
+          },
+          {
+            "true": "tomato_early_blight",
+            "predicted": "tomato_late_blight",
+            "photos": 2
+          }
+        ]
+      }
+    },
+    "per_source_crop_given": {
+      "plantvillage": {
+        "photos": 6170,
+        "accuracy": 0.994,
+        "macro_f1": 0.9926,
+        "support": 6170,
+        "crop_check_mismatch_rate": 0.0008,
+        "wrong_crop_mismatch_rate": 0.9995,
+        "top_confusions": [
+          {
+            "true": "corn_northern_leaf_blight",
+            "predicted": "corn_cercospora_leaf_spot_gray_leaf_spot",
+            "photos": 8
+          },
+          {
+            "true": "pepper_healthy",
+            "predicted": "pepper_bacterial_spot",
+            "photos": 8
+          },
+          {
+            "true": "tomato_septoria_leaf_spot",
+            "predicted": "tomato_early_blight",
+            "photos": 4
+          }
+        ]
+      }
+    },
+    "worst_classes_crop_given": [
+      {
+        "class": "corn_cercospora_leaf_spot_gray_leaf_spot",
+        "f1": 0.9404,
+        "photos": 72
+      },
+      {
+        "class": "corn_northern_leaf_blight",
+        "f1": 0.9677,
+        "photos": 143
+      },
+      {
+        "class": "pepper_bacterial_spot",
+        "f1": 0.9688,
+        "photos": 124
+      },
+      {
+        "class": "tomato_early_blight",
+        "f1": 0.971,
+        "photos": 136
+      },
+      {
+        "class": "tomato_tomato_mosaic_virus",
+        "f1": 0.9796,
+        "photos": 48
+      },
+      {
+        "class": "pepper_healthy",
+        "f1": 0.9866,
+        "photos": 303
+      },
+      {
+        "class": "tomato_target_spot",
+        "f1": 0.9882,
+        "photos": 213
+      },
+      {
+        "class": "tomato_spider_mites two-spotted_spider_mite",
+        "f1": 0.9882,
+        "photos": 296
+      }
+    ]
+  },
+  "field": {
+    "model": "v0.3.1",
+    "manifest": "field_benchmark_manifest.csv",
+    "photos": 1519,
+    "crop_given": {
+      "photos": 1519,
+      "accuracy": 0.4325,
+      "macro_f1": 0.4061
+    },
+    "crop_unknown": {
+      "photos": 1519,
+      "accuracy": 0.2673,
+      "macro_f1": 0.2295,
+      "crop_accuracy": 0.6412
+    },
+    "crop_check": {
+      "false_alarm_rate": 0.2304,
+      "wrong_crop_detection_rate": 0.8986
+    },
+    "confidence": {
+      "calibration_error": 0.2742,
+      "confident_share": 0.659,
+      "accuracy_when_confident": 0.5055,
+      "accuracy_when_unsure": 0.2915
+    },
+    "per_crop_crop_given": {
+      "apple": {
+        "photos": 148,
+        "accuracy": 0.5135,
+        "macro_f1": 0.5323,
+        "support": 148,
+        "crop_check_mismatch_rate": 0.3108,
+        "wrong_crop_mismatch_rate": 0.9595,
+        "top_confusions": [
+          {
+            "true": "apple_cedar_apple_rust",
+            "predicted": "apple_apple_scab",
+            "photos": 28
+          },
+          {
+            "true": "apple_apple_scab",
+            "predicted": "apple_cedar_apple_rust",
+            "photos": 21
+          },
+          {
+            "true": "apple_healthy",
+            "predicted": "apple_apple_scab",
+            "photos": 8
+          }
+        ]
+      },
+      "cherry": {
+        "photos": 102,
+        "accuracy": 0.5686,
+        "macro_f1": 0.566,
+        "support": 102,
+        "crop_check_mismatch_rate": 0.9118,
+        "wrong_crop_mismatch_rate": 0.9314,
+        "top_confusions": [
+          {
+            "true": "cherry_healthy",
+            "predicted": "cherry_powdery_mildew",
+            "photos": 30
+          },
+          {
+            "true": "cherry_powdery_mildew",
+            "predicted": "cherry_healthy",
+            "photos": 14
+          }
+        ]
+      },
+      "corn": {
+        "photos": 129,
+        "accuracy": 0.2791,
+        "macro_f1": 0.2796,
+        "support": 129,
+        "crop_check_mismatch_rate": 0.0078,
+        "wrong_crop_mismatch_rate": 1.0,
+        "top_confusions": [
+          {
+            "true": "corn_cercospora_leaf_spot_gray_leaf_spot",
+            "predicted": "corn_northern_leaf_blight",
+            "photos": 29
+          },
+          {
+            "true": "corn_cercospora_leaf_spot_gray_leaf_spot",
+            "predicted": "corn_common_rust",
+            "photos": 18
+          },
+          {
+            "true": "corn_healthy",
+            "predicted": "corn_northern_leaf_blight",
+            "photos": 15
+          }
+        ]
+      },
+      "grape": {
+        "photos": 106,
+        "accuracy": 0.5566,
+        "macro_f1": 0.5446,
+        "support": 106,
+        "crop_check_mismatch_rate": 0.0566,
+        "wrong_crop_mismatch_rate": 1.0,
+        "top_confusions": [
+          {
+            "true": "grape_healthy",
+            "predicted": "grape_black_rot",
+            "photos": 39
+          },
+          {
+            "true": "grape_black_rot",
+            "predicted": "grape_healthy",
+            "photos": 7
+          },
+          {
+            "true": "grape_black_rot",
+            "predicted": "grape_esca_black_measles",
+            "photos": 1
+          }
+        ]
+      },
+      "peach": {
+        "photos": 74,
+        "accuracy": 0.3378,
+        "macro_f1": 0.3229,
+        "support": 74,
+        "crop_check_mismatch_rate": 0.9595,
+        "wrong_crop_mismatch_rate": 0.8514,
+        "top_confusions": [
+          {
+            "true": "peach_healthy",
+            "predicted": "peach_bacterial_spot",
+            "photos": 49
+          }
+        ]
+      },
+      "pepper": {
+        "photos": 49,
+        "accuracy": 0.9592,
+        "macro_f1": 0.7394,
+        "support": 49,
+        "crop_check_mismatch_rate": 0.0408,
+        "wrong_crop_mismatch_rate": 0.8571,
+        "top_confusions": [
+          {
+            "true": "pepper_bacterial_spot",
+            "predicted": "pepper_healthy",
+            "photos": 2
+          }
+        ]
+      },
+      "potato": {
+        "photos": 122,
+        "accuracy": 0.4098,
+        "macro_f1": 0.347,
+        "support": 122,
+        "crop_check_mismatch_rate": 0.6557,
+        "wrong_crop_mismatch_rate": 0.9672,
+        "top_confusions": [
+          {
+            "true": "potato_healthy",
+            "predicted": "potato_late_blight",
+            "photos": 33
+          },
+          {
+            "true": "potato_healthy",
+            "predicted": "potato_early_blight",
+            "photos": 24
+          },
+          {
+            "true": "potato_late_blight",
+            "predicted": "potato_early_blight",
+            "photos": 10
+          }
+        ]
+      },
+      "strawberry": {
+        "photos": 83,
+        "accuracy": 0.7952,
+        "macro_f1": 0.7332,
+        "support": 83,
+        "crop_check_mismatch_rate": 0.241,
+        "wrong_crop_mismatch_rate": 0.7349,
+        "top_confusions": [
+          {
+            "true": "strawberry_leaf_scorch",
+            "predicted": "strawberry_healthy",
+            "photos": 11
+          },
+          {
+            "true": "strawberry_healthy",
+            "predicted": "strawberry_leaf_scorch",
+            "photos": 6
+          }
+        ]
+      },
+      "tomato": {
+        "photos": 706,
+        "accuracy": 0.3399,
+        "macro_f1": 0.2453,
+        "support": 706,
+        "crop_check_mismatch_rate": 0.0439,
+        "wrong_crop_mismatch_rate": 0.8626,
+        "top_confusions": [
+          {
+            "true": "tomato_spider_mites two-spotted_spider_mite",
+            "predicted": "tomato_leaf_mold",
+            "photos": 45
+          },
+          {
+            "true": "tomato_leaf_mold",
+            "predicted": "tomato_early_blight",
+            "photos": 40
+          },
+          {
+            "true": "tomato_tomato_yellow_leaf_curl_virus",
+            "predicted": "tomato_healthy",
+            "photos": 26
+          }
+        ]
+      }
+    },
+    "per_crop_crop_unknown": {
+      "apple": {
+        "photos": 148,
+        "accuracy": 0.3041,
+        "macro_f1": 0.3755,
+        "support": 148,
+        "crop_check_mismatch_rate": 0.3108,
+        "wrong_crop_mismatch_rate": 0.9595,
+        "top_confusions": [
+          {
+            "true": "apple_apple_scab",
+            "predicted": "potato_early_blight",
+            "photos": 9
+          },
+          {
+            "true": "apple_cedar_apple_rust",
+            "predicted": "grape_esca_black_measles",
+            "photos": 9
+          },
+          {
+            "true": "apple_apple_scab",
+            "predicted": "apple_cedar_apple_rust",
+            "photos": 8
+          }
+        ]
+      },
+      "cherry": {
+        "photos": 102,
+        "accuracy": 0.0196,
+        "macro_f1": 0.0387,
+        "support": 102,
+        "crop_check_mismatch_rate": 0.9118,
+        "wrong_crop_mismatch_rate": 0.9314,
+        "top_confusions": [
+          {
+            "true": "cherry_healthy",
+            "predicted": "apple_healthy",
+            "photos": 25
+          },
+          {
+            "true": "cherry_powdery_mildew",
+            "predicted": "tomato_late_blight",
+            "photos": 12
+          },
+          {
+            "true": "cherry_healthy",
+            "predicted": "apple_apple_scab",
+            "photos": 8
+          }
+        ]
+      },
+      "corn": {
+        "photos": 129,
+        "accuracy": 0.2713,
+        "macro_f1": 0.2727,
+        "support": 129,
+        "crop_check_mismatch_rate": 0.0078,
+        "wrong_crop_mismatch_rate": 1.0,
+        "top_confusions": [
+          {
+            "true": "corn_cercospora_leaf_spot_gray_leaf_spot",
+            "predicted": "corn_northern_leaf_blight",
+            "photos": 29
+          },
+          {
+            "true": "corn_cercospora_leaf_spot_gray_leaf_spot",
+            "predicted": "corn_common_rust",
+            "photos": 18
+          },
+          {
+            "true": "corn_healthy",
+            "predicted": "corn_northern_leaf_blight",
+            "photos": 15
+          }
+        ]
+      },
+      "grape": {
+        "photos": 106,
+        "accuracy": 0.3019,
+        "macro_f1": 0.3778,
+        "support": 106,
+        "crop_check_mismatch_rate": 0.0566,
+        "wrong_crop_mismatch_rate": 1.0,
+        "top_confusions": [
+          {
+            "true": "grape_healthy",
+            "predicted": "grape_black_rot",
+            "photos": 24
+          },
+          {
+            "true": "grape_healthy",
+            "predicted": "strawberry_healthy",
+            "photos": 20
+          },
+          {
+            "true": "grape_black_rot",
+            "predicted": "apple_cedar_apple_rust",
+            "photos": 7
+          }
+        ]
+      },
+      "peach": {
+        "photos": 74,
+        "accuracy": 0.0405,
+        "macro_f1": 0.1429,
+        "support": 74,
+        "crop_check_mismatch_rate": 0.9595,
+        "wrong_crop_mismatch_rate": 0.8514,
+        "top_confusions": [
+          {
+            "true": "peach_healthy",
+            "predicted": "grape_esca_black_measles",
+            "photos": 12
+          },
+          {
+            "true": "peach_healthy",
+            "predicted": "tomato_tomato_yellow_leaf_curl_virus",
+            "photos": 8
+          },
+          {
+            "true": "peach_healthy",
+            "predicted": "tomato_healthy",
+            "photos": 7
+          }
+        ]
+      },
+      "pepper": {
+        "photos": 49,
+        "accuracy": 0.8776,
+        "macro_f1": 0.7273,
+        "support": 49,
+        "crop_check_mismatch_rate": 0.0408,
+        "wrong_crop_mismatch_rate": 0.8571,
+        "top_confusions": [
+          {
+            "true": "pepper_healthy",
+            "predicted": "potato_healthy",
+            "photos": 2
+          },
+          {
+            "true": "pepper_bacterial_spot",
+            "predicted": "corn_cercospora_leaf_spot_gray_leaf_spot",
+            "photos": 2
+          },
+          {
+            "true": "pepper_healthy",
+            "predicted": "tomato_healthy",
+            "photos": 1
+          }
+        ]
+      },
+      "potato": {
+        "photos": 122,
+        "accuracy": 0.0902,
+        "macro_f1": 0.1588,
+        "support": 122,
+        "crop_check_mismatch_rate": 0.6557,
+        "wrong_crop_mismatch_rate": 0.9672,
+        "top_confusions": [
+          {
+            "true": "potato_healthy",
+            "predicted": "tomato_healthy",
+            "photos": 21
+          },
+          {
+            "true": "potato_healthy",
+            "predicted": "tomato_tomato_yellow_leaf_curl_virus",
+            "photos": 17
+          },
+          {
+            "true": "potato_late_blight",
+            "predicted": "tomato_tomato_yellow_leaf_curl_virus",
+            "photos": 8
+          }
+        ]
+      },
+      "strawberry": {
+        "photos": 83,
+        "accuracy": 0.5542,
+        "macro_f1": 0.5498,
+        "support": 83,
+        "crop_check_mismatch_rate": 0.241,
+        "wrong_crop_mismatch_rate": 0.7349,
+        "top_confusions": [
+          {
+            "true": "strawberry_healthy",
+            "predicted": "apple_cedar_apple_rust",
+            "photos": 9
+          },
+          {
+            "true": "strawberry_leaf_scorch",
+            "predicted": "strawberry_healthy",
+            "photos": 7
+          },
+          {
+            "true": "strawberry_healthy",
+            "predicted": "grape_esca_black_measles",
+            "photos": 4
+          }
+        ]
+      },
+      "tomato": {
+        "photos": 706,
+        "accuracy": 0.2677,
+        "macro_f1": 0.2154,
+        "support": 706,
+        "crop_check_mismatch_rate": 0.0439,
+        "wrong_crop_mismatch_rate": 0.8626,
+        "top_confusions": [
+          {
+            "true": "tomato_spider_mites two-spotted_spider_mite",
+            "predicted": "tomato_leaf_mold",
+            "photos": 41
+          },
+          {
+            "true": "tomato_leaf_mold",
+            "predicted": "tomato_early_blight",
+            "photos": 38
+          },
+          {
+            "true": "tomato_healthy",
+            "predicted": "potato_healthy",
+            "photos": 27
+          }
+        ]
+      }
+    },
+    "per_source_crop_given": {
+      "bugwood": {
+        "photos": 24,
+        "accuracy": 0.8333,
+        "macro_f1": 0.5417,
+        "support": 24,
+        "crop_check_mismatch_rate": 0.7083,
+        "wrong_crop_mismatch_rate": 0.875,
+        "top_confusions": [
+          {
+            "true": "pepper_bacterial_spot",
+            "predicted": "pepper_healthy",
+            "photos": 2
+          },
+          {
+            "true": "potato_early_blight",
+            "predicted": "potato_late_blight",
+            "photos": 1
+          },
+          {
+            "true": "tomato_target_spot",
+            "predicted": "tomato_spider_mites two-spotted_spider_mite",
+            "photos": 1
+          }
+        ]
+      },
+      "corn_hf": {
+        "photos": 6,
+        "accuracy": 0.6667,
+        "macro_f1": 0.7333,
+        "support": 6,
+        "crop_check_mismatch_rate": 0.0,
+        "wrong_crop_mismatch_rate": 1.0,
+        "top_confusions": [
+          {
+            "true": "corn_northern_leaf_blight",
+            "predicted": "corn_common_rust",
+            "photos": 1
+          },
+          {
+            "true": "corn_northern_leaf_blight",
+            "predicted": "corn_cercospora_leaf_spot_gray_leaf_spot",
+            "photos": 1
+          }
+        ]
+      },
+      "inaturalist": {
+        "photos": 382,
+        "accuracy": 0.4555,
+        "macro_f1": 0.5548,
+        "support": 382,
+        "crop_check_mismatch_rate": 0.5916,
+        "wrong_crop_mismatch_rate": 0.9293,
+        "top_confusions": [
+          {
+            "true": "peach_healthy",
+            "predicted": "peach_bacterial_spot",
+            "photos": 49
+          },
+          {
+            "true": "potato_healthy",
+            "predicted": "potato_late_blight",
+            "photos": 33
+          },
+          {
+            "true": "apple_cedar_apple_rust",
+            "predicted": "apple_apple_scab",
+            "photos": 28
+          }
+        ]
+      },
+      "mendeley_tomato": {
+        "photos": 259,
+        "accuracy": 0.305,
+        "macro_f1": 0.1973,
+        "support": 259,
+        "crop_check_mismatch_rate": 0.0077,
+        "wrong_crop_mismatch_rate": 0.8726,
+        "top_confusions": [
+          {
+            "true": "tomato_healthy",
+            "predicted": "tomato_leaf_mold",
+            "photos": 24
+          },
+          {
+            "true": "tomato_leaf_mold",
+            "predicted": "tomato_early_blight",
+            "photos": 15
+          },
+          {
+            "true": "tomato_early_blight",
+            "predicted": "tomato_leaf_mold",
+            "photos": 13
+          }
+        ]
+      },
+      "pepper_mendeley": {
+        "photos": 46,
+        "accuracy": 1.0,
+        "macro_f1": 1.0,
+        "support": 46,
+        "crop_check_mismatch_rate": 0.0,
+        "wrong_crop_mismatch_rate": 0.8478,
+        "top_confusions": []
+      },
+      "plantcity": {
+        "photos": 706,
+        "accuracy": 0.3697,
+        "macro_f1": 0.3852,
+        "support": 706,
+        "crop_check_mismatch_rate": 0.1105,
+        "wrong_crop_mismatch_rate": 0.9093,
+        "top_confusions": [
+          {
+            "true": "tomato_spider_mites two-spotted_spider_mite",
+            "predicted": "tomato_leaf_mold",
+            "photos": 45
+          },
+          {
+            "true": "grape_healthy",
+            "predicted": "grape_black_rot",
+            "photos": 39
+          },
+          {
+            "true": "cherry_healthy",
+            "predicted": "cherry_powdery_mildew",
+            "photos": 30
+          }
+        ]
+      },
+      "potato_bari": {
+        "photos": 23,
+        "accuracy": 0.8696,
+        "macro_f1": 0.7722,
+        "support": 23,
+        "crop_check_mismatch_rate": 0.6087,
+        "wrong_crop_mismatch_rate": 0.9565,
+        "top_confusions": [
+          {
+            "true": "potato_healthy",
+            "predicted": "potato_early_blight",
+            "photos": 2
+          },
+          {
+            "true": "potato_late_blight",
+            "predicted": "potato_healthy",
+            "photos": 1
+          }
+        ]
+      },
+      "strawberry_mendeley": {
+        "photos": 59,
+        "accuracy": 0.8983,
+        "macro_f1": 0.9464,
+        "support": 59,
+        "crop_check_mismatch_rate": 0.2034,
+        "wrong_crop_mismatch_rate": 0.7966,
+        "top_confusions": [
+          {
+            "true": "strawberry_healthy",
+            "predicted": "strawberry_leaf_scorch",
+            "photos": 6
+          }
+        ]
+      },
+      "tomato_sylhet": {
+        "photos": 14,
+        "accuracy": 0.0,
+        "macro_f1": 0.0,
+        "support": 14,
+        "crop_check_mismatch_rate": 0.0714,
+        "wrong_crop_mismatch_rate": 0.5,
+        "top_confusions": [
+          {
+            "true": "tomato_target_spot",
+            "predicted": "tomato_healthy",
+            "photos": 7
+          },
+          {
+            "true": "tomato_target_spot",
+            "predicted": "tomato_late_blight",
+            "photos": 6
+          },
+          {
+            "true": "tomato_target_spot",
+            "predicted": "tomato_early_blight",
+            "photos": 1
+          }
+        ]
+      }
+    },
+    "worst_classes_crop_given": [
+      {
+        "class": "tomato_target_spot",
+        "f1": 0.0,
+        "photos": 18
+      },
+      {
+        "class": "tomato_spider_mites two-spotted_spider_mite",
+        "f1": 0.0,
+        "photos": 63
+      },
+      {
+        "class": "tomato_bacterial_spot",
+        "f1": 0.0952,
+        "photos": 89
+      },
+      {
+        "class": "tomato_tomato_yellow_leaf_curl_virus",
+        "f1": 0.1096,
+        "photos": 61
+      },
+      {
+        "class": "corn_cercospora_leaf_spot_gray_leaf_spot",
+        "f1": 0.1127,
+        "photos": 52
+      },
+      {
+        "class": "corn_northern_leaf_blight",
+        "f1": 0.1754,
+        "photos": 7
+      },
+      {
+        "class": "potato_healthy",
+        "f1": 0.1944,
+        "photos": 64
+      },
+      {
+        "class": "peach_healthy",
+        "f1": 0.2222,
+        "photos": 56
+      }
+    ]
+  }
+}
