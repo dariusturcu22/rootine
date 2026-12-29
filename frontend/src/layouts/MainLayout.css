@@ -17,7 +17,7 @@
   gap: var(--space-6);
   padding: var(--space-6) var(--space-4);
   border-right: 1px solid var(--color-border);
-  border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+  border-radius: 0;
   background: var(--color-bark);
   color: var(--color-surface);
   overflow-y: auto;
@@ -260,6 +260,8 @@
     align-items: center;
     justify-content: space-between;
     padding: 0 var(--space-4);
+    border: 0;
+    border-radius: 0;
     background: var(--color-page);
   }
 
@@ -331,7 +333,7 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     padding: var(--space-2) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom));
     border-top: 1px solid rgb(255 255 255 / 18%);
-    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    border-radius: 0;
     background: var(--color-bark);
     box-shadow: var(--shadow-md);
   }
