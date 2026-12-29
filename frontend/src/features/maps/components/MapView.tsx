@@ -113,15 +113,6 @@ export function MapView() {
           <Toggle checked={riskEnabled} label="Risk map" onChange={setRiskEnabled} />
         </div>
 
-        {riskEnabled && (
-          <div className="map-risk-legend">
-            <RiskLegend
-              showNotModelled={riskLevels.includes('not_modelled')}
-              showPending={riskLevels.some((level) => level === undefined)}
-            />
-          </div>
-        )}
-
         <button
           className={`delete-mode-toggle${deleteMode ? ' delete-mode-active' : ''}`}
           type="button"
@@ -154,6 +145,14 @@ export function MapView() {
           />
         )}
       </div>
+      {riskEnabled && (
+        <div className="map-risk-legend">
+          <RiskLegend
+            showNotModelled={riskLevels.includes('not_modelled')}
+            showPending={riskLevels.some((level) => level === undefined)}
+          />
+        </div>
+      )}
     </section>
   )
 }

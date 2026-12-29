@@ -603,7 +603,9 @@ describe('MapView legend and zoom', () => {
     renderMapView()
 
     await waitFor(() => expect(screen.getAllByTestId('risk-marker')).toHaveLength(2))
-    expect(screen.getByLabelText('Risk level legend')).toBeInTheDocument()
+    const legend = screen.getByLabelText('Risk level legend')
+    expect(legend).toBeInTheDocument()
+    expect(legend.closest('.map-frame')).toBeNull()
     await user.click(screen.getByRole('switch', { name: 'Risk map' }))
     expect(screen.queryByLabelText('Risk level legend')).not.toBeInTheDocument()
     expect(screen.getAllByTestId('risk-marker')).toHaveLength(2)

@@ -142,6 +142,23 @@ describe('shared components', () => {
     expect(screen.getByRole('button', { name: /Vineyard row/ })).toBeInTheDocument()
   })
 
+  it('renders dropdown options without a status chip when no status is provided', async () => {
+    const user = userEvent.setup()
+    render(
+      <Dropdown
+        id="parcel"
+        label="Parcel"
+        onChange={vi.fn()}
+        options={[{ title: 'North field', description: 'Potato', value: 'north' }]}
+        value="north"
+      />,
+    )
+
+    await user.click(screen.getByRole('button', { name: /Parcel/ }))
+    expect(screen.getByRole('option', { name: 'North field Potato' })).toBeInTheDocument()
+    expect(screen.queryByText('No data')).not.toBeInTheDocument()
+  })
+
   it('traps modal focus, closes on Escape, and restores focus', async () => {
     const user = userEvent.setup()
     render(<ModalExample />)

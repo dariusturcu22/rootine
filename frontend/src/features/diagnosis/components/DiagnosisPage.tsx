@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { getErrorMessage } from '../../../lib/apiClient'
+import { Dropdown } from '../../../components'
 import { useParcels } from '../../maps/api/hooks'
 import { ImageUpload } from './ImageUpload'
 import './DiagnosisPage.css'
@@ -9,7 +9,8 @@ export function DiagnosisPage() {
     () => new URLSearchParams(window.location.search).get('parcelId') ?? '',
   )
   const [hasResult, setHasResult] = useState(false)
-  const { data: parcels = [], isPending, isError, error } = useParcels()
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const { data: parcels = [], isPending, isError } = useParcels()
 
   if (isPending) {
     return (
@@ -29,7 +30,7 @@ export function DiagnosisPage() {
         <p className="eyebrow">CROP HEALTH</p>
         <h1>Leaf diagnosis</h1>
         <p className="feedback-message feedback-error" role="alert">
-          {getErrorMessage(error, 'Unable to load parcels. Please try again.')}
+          Unable to load parcels. Please try again.
         </p>
       </section>
     )
@@ -68,51 +69,39 @@ export function DiagnosisPage() {
     <section className="diagnosis-page">
       <header className="page-heading">
         <div>
-          <p className="eyebrow">CROP HEALTH</p>
           <h1>Leaf diagnosis</h1>
-          <p className="page-description">
-            Upload a clear leaf photo to check for common crop diseases.
+          <p className="page-description diagnosis-description-desktop">
+            Pick the parcel, add a photo.
+          </p>
+          <p className="page-description diagnosis-description-mobile">
+            For a clear result, photograph one leaf, close up, in even light.
           </p>
         </div>
       </header>
 
-      {!hasResult && (
-        <div className="diagnosis-card">
-          <div className="diagnosis-card-heading">
-            <span className="diagnosis-step">01</span>
-            <div>
-              <h2>Choose a field</h2>
-              <p>Select the parcel where the leaf was collected.</p>
-            </div>
-          </div>
-          <label className="diagnosis-field" htmlFor="diagnosis-parcel">
-            Parcel
-            <select
-              id="diagnosis-parcel"
-              value={activeParcelId}
-              onChange={(event) => setSelectedParcelId(event.target.value)}
-            >
-              {parcels.map((parcel) => (
-                <option key={parcel.id} value={parcel.id}>
-                  {parcel.name} ({parcel.crop})
-                </option>
-              ))}
-            </select>
-          </label>
-          {activeParcel && (
-            <p className="selected-parcel">
-              Selected crop <strong>{activeParcel.crop}</strong>
-            </p>
-          )}
-        </div>
-      )}
-      {activeParcel && (
-        <ImageUpload
-          parcelId={activeParcel.id}
-          parcelName={activeParcel.name}
-          onResultChange={setHasResult}
-        />
-      )}
+      <div className={`diagnosis-card${hasResult ? ' diagnosis-card-result' : ''}`}>
+        {!hasResult && (
+          <Dropdown
+            id="diagnosis-parcel"
+            label="Parcel"
+            value={activeParcelId}
+            disabled={isSubmitting}
+            onChange={setSelectedParcelId}
+            options={parcels.map((parcel) => ({
+              value: parcel.id,
+              title: `${parcel.name} · ${parcel.crop.charAt(0).toUpperCase()}${parcel.crop.slice(1)}`,
+            }))}
+          />
+        )}
+        {activeParcel && (
+          <ImageUpload
+            parcelId={activeParcel.id}
+            parcelName={activeParcel.name}
+            onResultChange={setHasResult}
+            onSubmittingChange={setIsSubmitting}
+          />
+        )}
+      </div>
     </section>
   )
 }

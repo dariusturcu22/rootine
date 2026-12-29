@@ -59,6 +59,15 @@
   --profile-cover-height: 8rem;
   --profile-avatar-size: 7rem;
   --auth-card-width: 21.25rem;
+  --diagnosis-content-width: 40rem;
+  --diagnosis-control-height: 3rem;
+  --diagnosis-upload-height: 13rem;
+  --diagnosis-upload-icon-size: 3.5rem;
+  --diagnosis-camera-icon-size: 5rem;
+  --diagnosis-gallery-border-width: 2px;
+  --font-size-diagnosis-help: 0.8rem;
+  --font-size-diagnosis-upload: 1.1rem;
+  --font-size-diagnosis-camera: 1.5rem;
   --sidebar-width: 12.5rem;
   --sidebar-avatar-size: 2.25rem;
   --sidebar-brand-mark-size: 2.25rem;
