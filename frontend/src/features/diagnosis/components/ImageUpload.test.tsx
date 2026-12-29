@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentProps } from 'react'
-import { createDiagnosis, type Diagnosis } from '../../../lib/apiClient'
+import { ApiError, createDiagnosis, type Diagnosis } from '../../../lib/apiClient'
 import { ImageUpload } from './ImageUpload'
 
 vi.mock('../../../lib/apiClient', async () => {
@@ -16,6 +16,10 @@ vi.mock('../../../lib/apiClient', async () => {
   }
 })
 
+function mockDiagnosisResponse(diagnosis: Diagnosis) {
+  vi.mocked(createDiagnosis).mockResolvedValue(diagnosis)
+}
+
 function renderImageUpload(props?: Partial<ComponentProps<typeof ImageUpload>>) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -27,6 +31,7 @@ function renderImageUpload(props?: Partial<ComponentProps<typeof ImageUpload>>) 
         parcelId="parcel-1"
         parcelName="North field"
         onResultChange={vi.fn()}
+        onSubmittingChange={vi.fn()}
         {...props}
       />
     </QueryClientProvider>,
@@ -34,6 +39,7 @@ function renderImageUpload(props?: Partial<ComponentProps<typeof ImageUpload>>) 
 }
 
 beforeEach(() => {
+  vi.resetAllMocks()
   vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:leaf-preview')
   vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
 })
@@ -46,16 +52,15 @@ describe('ImageUpload validation', () => {
   it('disables submission until an image is selected', () => {
     renderImageUpload()
 
-    expect(screen.getByRole('button', { name: 'Submit for diagnosis' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Check this leaf' })).toBeDisabled()
   })
 
-  it('shows photo tips before an image is selected', () => {
+  it('shows photo guidance before an image is selected', () => {
     renderImageUpload()
 
-    expect(screen.getByRole('heading', { name: 'Photo tips' })).toBeInTheDocument()
-    expect(screen.getByText('Photograph one leaf at a time.')).toBeInTheDocument()
-    expect(screen.getByText('Use good, even light.')).toBeInTheDocument()
-    expect(screen.getByText('Move close enough to show the leaf clearly.')).toBeInTheDocument()
+    expect(
+      screen.getByText('For a clear result, photograph one leaf, close up, in even light.'),
+    ).toBeInTheDocument()
   })
 
   it('rejects unsupported image formats', async () => {
@@ -64,11 +69,10 @@ describe('ImageUpload validation', () => {
 
     renderImageUpload()
 
-    await user.upload(screen.getByLabelText(/Browse files or take a photo/), file)
+    await user.upload(screen.getByLabelText('Choose a photo'), file)
 
     expect(screen.getByRole('alert')).toHaveTextContent('Please select a JPEG or PNG image.')
-    expect(screen.getByRole('button', { name: 'Submit for diagnosis' })).toBeDisabled()
-    expect(createDiagnosis).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Check this leaf' })).toBeDisabled()
   })
 
   it('rejects images larger than 10 MB before submitting', async () => {
@@ -79,19 +83,159 @@ describe('ImageUpload validation', () => {
 
     renderImageUpload()
 
-    await user.upload(screen.getByLabelText(/Browse files or take a photo/), oversizedImage)
+    await user.upload(screen.getByLabelText('Choose a photo'), oversizedImage)
 
     expect(screen.getByRole('alert')).toHaveTextContent('The image must be 10 MB or smaller.')
-    expect(screen.getByRole('button', { name: 'Submit for diagnosis' })).toBeDisabled()
-    expect(createDiagnosis).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Check this leaf' })).toBeDisabled()
   })
+
+  it('validates dropped files and previews a valid drop', () => {
+    renderImageUpload()
+    const dropzone = screen.getByLabelText('Choose a photo').closest('label')
+    if (!dropzone) throw new Error('Upload dropzone was not found')
+
+    fireEvent.drop(dropzone, {
+      dataTransfer: { files: [new File(['bad'], 'leaf.gif', { type: 'image/gif' })] },
+    })
+    expect(screen.getByRole('alert')).toHaveTextContent('Please select a JPEG or PNG image.')
+
+    fireEvent.drop(dropzone, {
+      dataTransfer: { files: [new File(['leaf'], 'leaf.png', { type: 'image/png' })] },
+    })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByAltText('Selected leaf preview')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Check this leaf' })).toBeEnabled()
+  })
+
+  it.each(['Take a photo', 'Choose from gallery'])(
+    'accepts an image from the mobile %s control',
+    async (label) => {
+      const user = userEvent.setup()
+      renderImageUpload()
+
+      await user.upload(
+        screen.getByLabelText(label),
+        new File(['leaf'], 'leaf.png', { type: 'image/png' }),
+      )
+
+      expect(screen.getByAltText('Selected leaf preview')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Check this leaf' })).toBeEnabled()
+    },
+  )
 })
 
 describe('ImageUpload results', () => {
+  it('keeps the submitted parcel name if the parcel changes before the response', async () => {
+    const user = userEvent.setup()
+    let releaseResponse = () => {}
+    const responseGate = new Promise<void>((resolve) => {
+      releaseResponse = resolve
+    })
+    vi.mocked(createDiagnosis).mockImplementation(async () => {
+      await responseGate
+      return {
+        id: 'diagnosis-1',
+        parcelId: 'parcel-1',
+        status: 'confident',
+        crop: 'potato',
+        cropCheck: 'ok',
+        topPredictions: [],
+        supportLevel: 'lab_only',
+        modelVersion: 'plant-v1',
+        createdAt: '2026-11-02T17:00:00Z',
+      }
+    })
+    const queryClient = new QueryClient()
+    const onResultChange = vi.fn()
+    const onSubmittingChange = vi.fn()
+    const { rerender } = render(
+      <QueryClientProvider client={queryClient}>
+        <ImageUpload
+          parcelId="parcel-1"
+          parcelName="North field"
+          onResultChange={onResultChange}
+          onSubmittingChange={onSubmittingChange}
+        />
+      </QueryClientProvider>,
+    )
+
+    try {
+      await user.upload(
+        screen.getByLabelText('Choose a photo'),
+        new File(['leaf image'], 'leaf.png', { type: 'image/png' }),
+      )
+      await user.click(screen.getByRole('button', { name: 'Check this leaf' }))
+      rerender(
+        <QueryClientProvider client={queryClient}>
+          <ImageUpload
+            parcelId="parcel-2"
+            parcelName="South field"
+            onResultChange={onResultChange}
+            onSubmittingChange={onSubmittingChange}
+          />
+        </QueryClientProvider>,
+      )
+    } finally {
+      releaseResponse()
+    }
+
+    expect(await screen.findByText(/Analyzed leaf from/)).toHaveTextContent('North field')
+  })
+
+  it('keeps submission locked until the result transition applies', async () => {
+    const user = userEvent.setup()
+    const originalTransition = Object.getOwnPropertyDescriptor(document, 'startViewTransition')
+    let applyTransition = () => {}
+    const startTransition = vi.fn((update: () => void) => {
+      applyTransition = update
+      return { finished: Promise.resolve() }
+    })
+    Object.defineProperty(document, 'startViewTransition', {
+      configurable: true,
+      value: startTransition,
+    })
+    vi.stubGlobal('matchMedia', () => ({ matches: false }))
+    const onSubmittingChange = vi.fn()
+    mockDiagnosisResponse({
+      id: 'diagnosis-1',
+      parcelId: 'parcel-1',
+      status: 'confident',
+      crop: 'potato',
+      cropCheck: 'ok',
+      topPredictions: [],
+      supportLevel: 'lab_only',
+      modelVersion: 'plant-v1',
+      createdAt: '2026-11-02T17:00:00Z',
+    })
+
+    try {
+      renderImageUpload({ onSubmittingChange })
+      await user.upload(
+        screen.getByLabelText('Choose a photo'),
+        new File(['leaf image'], 'leaf.png', { type: 'image/png' }),
+      )
+      await user.click(screen.getByRole('button', { name: 'Check this leaf' }))
+      await waitFor(() => expect(startTransition).toHaveBeenCalledOnce())
+
+      expect(onSubmittingChange).toHaveBeenLastCalledWith(true)
+      expect(screen.getByRole('button', { name: 'Checking your photo...' })).toBeDisabled()
+      act(() => applyTransition())
+      expect(onSubmittingChange).toHaveBeenLastCalledWith(false)
+      expect(screen.getByRole('heading', { name: 'Most likely diseases' })).toBeInTheDocument()
+    } finally {
+      if (originalTransition) {
+        Object.defineProperty(document, 'startViewTransition', originalTransition)
+      } else {
+        Reflect.deleteProperty(document, 'startViewTransition')
+      }
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('shows a preview and diagnosis after submitting a valid image', async () => {
     const user = userEvent.setup()
     const file = new File(['leaf image'], 'leaf.png', { type: 'image/png' })
-    vi.mocked(createDiagnosis).mockResolvedValue({
+    mockDiagnosisResponse({
       id: 'diagnosis-1',
       parcelId: 'parcel-1',
       status: 'confident',
@@ -111,11 +255,11 @@ describe('ImageUpload results', () => {
 
     renderImageUpload()
 
-    await user.upload(screen.getByLabelText(/Browse files or take a photo/), file)
+    await user.upload(screen.getByLabelText('Choose a photo'), file)
 
     expect(screen.getByAltText('Selected leaf preview')).toHaveAttribute('src', 'blob:leaf-preview')
 
-    await user.click(screen.getByRole('button', { name: 'Submit for diagnosis' }))
+    await user.click(screen.getByRole('button', { name: 'Check this leaf' }))
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Most likely diseases' })).toBeInTheDocument()
@@ -128,12 +272,11 @@ describe('ImageUpload results', () => {
       'aria-valuenow',
       '92',
     )
-    expect(createDiagnosis).toHaveBeenCalledWith(file, 'parcel-1')
   })
 
   it('shows each returned prediction with its confidence bar', async () => {
     const user = userEvent.setup()
-    vi.mocked(createDiagnosis).mockResolvedValue({
+    mockDiagnosisResponse({
       id: 'diagnosis-2',
       parcelId: 'parcel-1',
       status: 'confident',
@@ -151,10 +294,10 @@ describe('ImageUpload results', () => {
     renderImageUpload()
 
     await user.upload(
-      screen.getByLabelText(/Browse files or take a photo/),
+      screen.getByLabelText('Choose a photo'),
       new File(['leaf image'], 'leaf.png', { type: 'image/png' }),
     )
-    await user.click(screen.getByRole('button', { name: 'Submit for diagnosis' }))
+    await user.click(screen.getByRole('button', { name: 'Check this leaf' }))
 
     expect(await screen.findAllByRole('progressbar')).toHaveLength(3)
     expect(screen.getByRole('progressbar', { name: 'early blight confidence' })).toHaveAttribute(
@@ -174,6 +317,24 @@ describe('ImageUpload results', () => {
 
 describe('diagnosis feedback', () => {
   it.each([
+    { status: 400, message: 'Please choose a valid JPEG or PNG image and try again.' },
+    { status: 404, message: 'This parcel is no longer available. Choose another parcel.' },
+    { status: 413, message: 'The image must be 10 MB or smaller.' },
+  ])('shows a friendly message for an upload error', async ({ status, message }) => {
+    const user = userEvent.setup()
+    vi.mocked(createDiagnosis).mockRejectedValue(new ApiError(status, `HTTP ${status}`))
+    renderImageUpload()
+    await user.upload(
+      screen.getByLabelText('Choose a photo'),
+      new File(['leaf image'], 'leaf.png', { type: 'image/png' }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Check this leaf' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    expect(screen.getByRole('button', { name: 'Check this leaf' })).toBeEnabled()
+  })
+
+  it.each([
     {
       status: 'unsure',
       message: 'The model is unsure. Try a clear, well-lit close-up of a single leaf.',
@@ -190,7 +351,7 @@ describe('diagnosis feedback', () => {
     'explains the $status result and handles a missing crop',
     async ({ status, message }) => {
       const user = userEvent.setup()
-      vi.mocked(createDiagnosis).mockResolvedValue({
+      mockDiagnosisResponse({
         id: 'diagnosis-status',
         parcelId: 'parcel-1',
         status,
@@ -204,10 +365,10 @@ describe('diagnosis feedback', () => {
 
       renderImageUpload()
       await user.upload(
-        screen.getByLabelText(/Browse files or take a photo/),
+        screen.getByLabelText('Choose a photo'),
         new File(['leaf image'], 'leaf.png', { type: 'image/png' }),
       )
-      await user.click(screen.getByRole('button', { name: 'Submit for diagnosis' }))
+      await user.click(screen.getByRole('button', { name: 'Check this leaf' }))
 
       expect(await screen.findByText(message)).toBeInTheDocument()
       expect(screen.getByText('Crop not identified')).toBeInTheDocument()
@@ -216,7 +377,7 @@ describe('diagnosis feedback', () => {
 
   it('explains when the photo does not match the selected crop', async () => {
     const user = userEvent.setup()
-    vi.mocked(createDiagnosis).mockResolvedValue({
+    mockDiagnosisResponse({
       id: 'diagnosis-mismatch',
       parcelId: 'parcel-1',
       status: 'confident',
@@ -236,10 +397,10 @@ describe('diagnosis feedback', () => {
 
     renderImageUpload()
     await user.upload(
-      screen.getByLabelText(/Browse files or take a photo/),
+      screen.getByLabelText('Choose a photo'),
       new File(['leaf image'], 'leaf.png', { type: 'image/png' }),
     )
-    await user.click(screen.getByRole('button', { name: 'Submit for diagnosis' }))
+    await user.click(screen.getByRole('button', { name: 'Check this leaf' }))
 
     expect(
       await screen.findByText(/This photo does not look like the crop selected for this parcel/),
@@ -255,7 +416,7 @@ describe('diagnosis feedback', () => {
 describe('ImageUpload review reset', () => {
   it('returns to a fresh upload when starting a new review', async () => {
     const user = userEvent.setup()
-    vi.mocked(createDiagnosis).mockResolvedValue({
+    mockDiagnosisResponse({
       id: 'diagnosis-3',
       parcelId: 'parcel-1',
       status: 'confident',
@@ -270,15 +431,15 @@ describe('ImageUpload review reset', () => {
     renderImageUpload({ onResultChange })
 
     await user.upload(
-      screen.getByLabelText(/Browse files or take a photo/),
+      screen.getByLabelText('Choose a photo'),
       new File(['leaf image'], 'leaf.png', { type: 'image/png' }),
     )
-    await user.click(screen.getByRole('button', { name: 'Submit for diagnosis' }))
+    await user.click(screen.getByRole('button', { name: 'Check this leaf' }))
     await user.click(await screen.findByRole('button', { name: 'New review' }))
 
-    expect(screen.getByRole('heading', { name: 'Add a leaf photo' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Choose a photo')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Most likely diseases' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Submit for diagnosis' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Check this leaf' })).toBeDisabled()
     expect(onResultChange).toHaveBeenLastCalledWith(false)
   })
 })

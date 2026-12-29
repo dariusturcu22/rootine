@@ -1,4 +1,5 @@
 .map-page {
+  position: relative;
   display: flex;
   flex: 1;
   min-width: 0;
@@ -649,12 +650,14 @@
   }
 
   .map-risk-legend {
-    top: calc(var(--map-control-offset) + var(--map-toggle-height) + var(--space-2));
-    right: var(--map-control-rail);
-    bottom: auto;
-    left: var(--map-control-rail);
+    position: static;
+    flex: none;
     max-width: none;
-    border-radius: var(--radius-md);
+    border-radius: 0;
+  }
+
+  .map-risk-legend .risk-legend {
+    justify-content: center;
   }
 }
 

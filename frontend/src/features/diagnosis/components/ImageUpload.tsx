@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
+import { Button } from '../../../components'
+import { ApiError } from '../../../lib/apiClient'
 import type { Diagnosis } from '../api/diagnosisApi'
 import { useCreateDiagnosis } from '../api/hooks'
 import './ImageUpload.css'
@@ -12,6 +14,7 @@ interface ImageUploadProps {
   parcelId: string
   parcelName: string
   onResultChange: (hasResult: boolean) => void
+  onSubmittingChange: (isSubmitting: boolean) => void
 }
 
 const diagnosisStatusDetails: Record<
@@ -40,33 +43,236 @@ const diagnosisStatusDetails: Record<
   },
 }
 
-export function ImageUpload({ parcelId, parcelName, onResultChange }: ImageUploadProps) {
-  const [file, setFile] = useState<File | null>(null)
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
-  const [diagnosis, setDiagnosis] = useState<Diagnosis | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const fileInputRef = useRef<HTMLInputElement>(null)
-  const diagnosisMutation = useCreateDiagnosis()
+function CameraIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M4 7h3l1.5-2h7L17 7h3v12H4z" strokeLinejoin="round" />
+      <circle cx="12" cy="13" r="3" />
+    </svg>
+  )
+}
+
+function UploadForm({
+  file,
+  previewUrl,
+  isPending,
+  onSelectFile,
+  onSubmit,
+}: {
+  file: File | null
+  previewUrl: string | null
+  isPending: boolean
+  onSelectFile: (file: File | null) => void
+  onSubmit: (event: React.FormEvent<HTMLFormElement>) => void
+}) {
+  function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
+    onSelectFile(event.target.files?.[0] ?? null)
+    event.target.value = ''
+  }
+
+  function handleDrop(event: React.DragEvent<HTMLLabelElement>) {
+    event.preventDefault()
+    if (!isPending) onSelectFile(event.dataTransfer.files[0] ?? null)
+  }
+
+  return (
+    <form className="upload-form" onSubmit={onSubmit}>
+      <label
+        className="upload-dropzone"
+        onDragOver={(event) => event.preventDefault()}
+        onDrop={handleDrop}
+      >
+        <span className="upload-icon">
+          <CameraIcon />
+        </span>
+        <span className="upload-prompt">
+          <strong>{file ? file.name : 'Drop a leaf photo here'}</strong>
+          <span>or choose a file · JPEG or PNG, up to 10 MB</span>
+        </span>
+        <input
+          aria-label="Choose a photo"
+          type="file"
+          accept="image/jpeg,image/png"
+          disabled={isPending}
+          onChange={handleFileChange}
+        />
+      </label>
+
+      <div className="upload-mobile-actions">
+        <label className="upload-camera">
+          <span className="upload-icon">
+            <CameraIcon />
+          </span>
+          <strong>{file ? file.name : 'Take a photo'}</strong>
+          <input
+            aria-label="Take a photo"
+            type="file"
+            accept="image/jpeg,image/png"
+            capture="environment"
+            disabled={isPending}
+            onChange={handleFileChange}
+          />
+        </label>
+        <label className="upload-gallery">
+          Choose from gallery
+          <input
+            aria-label="Choose from gallery"
+            type="file"
+            accept="image/jpeg,image/png"
+            disabled={isPending}
+            onChange={handleFileChange}
+          />
+        </label>
+      </div>
+
+      {previewUrl && (
+        <div className="preview-frame">
+          <img src={previewUrl} alt="Selected leaf preview" />
+        </div>
+      )}
+      <p className="upload-format">JPEG or PNG, up to 10 MB.</p>
+      <p className="upload-tip">
+        For a clear result, photograph one leaf, close up, in even light.
+      </p>
+      <Button className="diagnosis-submit" type="submit" disabled={!file || isPending}>
+        {isPending ? 'Checking your photo...' : 'Check this leaf'}
+      </Button>
+    </form>
+  )
+}
+
+function DiagnosisResult({
+  diagnosis,
+  parcelName,
+  previewUrl,
+  onNewReview,
+}: {
+  diagnosis: Diagnosis
+  parcelName: string
+  previewUrl: string | null
+  onNewReview: () => void
+}) {
   const hasCropMismatch = diagnosis?.cropCheck === 'mismatch'
 
-  function showDiagnosis(result: Diagnosis) {
-    const update = () =>
-      flushSync(() => {
-        setDiagnosis(result)
-        onResultChange(true)
-      })
+  return (
+    <section className="diagnosis-result" aria-label="Diagnosis result" aria-live="polite">
+      <div className="diagnosis-result-top">
+        {previewUrl && (
+          <div className="diagnosis-result-image">
+            <img src={previewUrl} alt="Leaf submitted for diagnosis" />
+          </div>
+        )}
+        <div className="diagnosis-result-summary">
+          <span className="result-label">DIAGNOSIS RESULT</span>
+          <p className="result-parcel">
+            Analyzed leaf from <strong>{parcelName}</strong>
+          </p>
+          <span className="result-crop">{diagnosis.crop ?? 'Crop not identified'}</span>
+          <span
+            className={`result-status result-status-${hasCropMismatch ? 'mismatch' : diagnosis.status}`}
+          >
+            {hasCropMismatch ? 'Crop mismatch' : diagnosisStatusDetails[diagnosis.status].label}
+          </span>
+          {hasCropMismatch ? (
+            <p className="diagnosis-guidance diagnosis-guidance-mismatch" role="alert">
+              This photo does not look like the crop selected for this parcel. Check the selected
+              crop or upload a clear photo of that crop. Disease predictions are hidden because a
+              crop mismatch can make them unreliable.
+            </p>
+          ) : diagnosisStatusDetails[diagnosis.status].message ? (
+            <p className={`diagnosis-guidance diagnosis-guidance-${diagnosis.status}`}>
+              {diagnosisStatusDetails[diagnosis.status].message}
+            </p>
+          ) : null}
+        </div>
+      </div>
+
+      {!hasCropMismatch && (
+        <div className="prediction-list">
+          <h3 id="diagnosis-result-title">Most likely diseases</h3>
+          {diagnosis.topPredictions.length > 0 ? (
+            diagnosis.topPredictions.map((prediction, index) => {
+              const confidence = Math.round(prediction.probability * 100)
+              const barWidth = Math.min(100, Math.max(0, prediction.probability * 100))
+
+              return (
+                <div
+                  className={`prediction-row${index === 0 ? ' prediction-row-top' : ''}`}
+                  key={prediction.label}
+                >
+                  <span className="prediction-name">{prediction.disease.replaceAll('_', ' ')}</span>
+                  <span
+                    className="prediction-bar"
+                    role="progressbar"
+                    aria-label={`${prediction.disease.replaceAll('_', ' ')} confidence`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={confidence}
+                  >
+                    <span style={{ width: `${barWidth}%` }} />
+                  </span>
+                  <span className="prediction-percent">{confidence}%</span>
+                </div>
+              )
+            })
+          ) : (
+            <p className="prediction-empty">
+              {diagnosisStatusDetails[diagnosis.status].emptyMessage}
+            </p>
+          )}
+        </div>
+      )}
+      <Button className="new-review-button" variant="secondary" onClick={onNewReview}>
+        New review
+      </Button>
+    </section>
+  )
+}
+
+function getUploadErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 400) return 'Please choose a valid JPEG or PNG image and try again.'
+    if (error.status === 404) return 'This parcel is no longer available. Choose another parcel.'
+    if (error.status === 413) return 'The image must be 10 MB or smaller.'
+  }
+  return 'Unable to submit the image. Please try again.'
+}
+
+export function ImageUpload({
+  parcelId,
+  parcelName,
+  onResultChange,
+  onSubmittingChange,
+}: ImageUploadProps) {
+  const [file, setFile] = useState<File | null>(null)
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [diagnosis, setDiagnosis] = useState<{ result: Diagnosis; parcelName: string } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const diagnosisMutation = useCreateDiagnosis()
+
+  function updateSubmitting(value: boolean) {
+    setIsSubmitting(value)
+    onSubmittingChange(value)
+  }
+
+  function showDiagnosis(result: Diagnosis, submittedParcelName: string) {
+    const update = () => {
+      setDiagnosis({ result, parcelName: submittedParcelName })
+      onResultChange(true)
+      updateSubmitting(false)
+    }
     const transitionDocument = document as ViewTransitionDocument
 
     if (
       transitionDocument.startViewTransition &&
       !window.matchMedia('(prefers-reduced-motion: reduce)').matches
     ) {
-      transitionDocument.startViewTransition(update)
+      transitionDocument.startViewTransition(() => flushSync(update))
       return
     }
 
-    setDiagnosis(result)
-    onResultChange(true)
+    update()
   }
 
   useEffect(() => {
@@ -77,9 +283,7 @@ export function ImageUpload({ parcelId, parcelName, onResultChange }: ImageUploa
     }
   }, [previewUrl])
 
-  function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const selectedFile = event.target.files?.[0] ?? null
-
+  function handleFileChange(selectedFile: File | null) {
     setDiagnosis(null)
     onResultChange(false)
     setError(null)
@@ -113,27 +317,27 @@ export function ImageUpload({ parcelId, parcelName, onResultChange }: ImageUploa
     setFile(null)
     setPreviewUrl(null)
     setError(null)
-    if (fileInputRef.current) {
-      fileInputRef.current.value = ''
-    }
     onResultChange(false)
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
+    if (isSubmitting) return
     if (!file) {
       setError('Please select an image first.')
       return
     }
 
     setError(null)
+    updateSubmitting(true)
 
     try {
       const result = await diagnosisMutation.mutateAsync({ image: file, parcelId })
-      showDiagnosis(result)
+      showDiagnosis(result, parcelName)
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : 'Unable to submit the image.')
+      setError(getUploadErrorMessage(submitError))
+      updateSubmitting(false)
     }
   }
 
@@ -141,56 +345,13 @@ export function ImageUpload({ parcelId, parcelName, onResultChange }: ImageUploa
     <section className={`upload-card${diagnosis ? ' has-result' : ''}`}>
       {!diagnosis && (
         <div className="upload-controls">
-          <div className="upload-heading">
-            <span className="diagnosis-step">02</span>
-            <div>
-              <h2 id="upload-title">Add a leaf photo</h2>
-              <p className="upload-intro">Use a well-lit JPEG or PNG image, up to 10 MB.</p>
-            </div>
-          </div>
-
-          <aside className="photo-tips" aria-labelledby="photo-tips-title">
-            <h3 id="photo-tips-title">Photo tips</h3>
-            <ul>
-              <li>Photograph one leaf at a time.</li>
-              <li>Use good, even light.</li>
-              <li>Move close enough to show the leaf clearly.</li>
-            </ul>
-          </aside>
-
-          <form className="upload-form" onSubmit={handleSubmit}>
-            <label className="upload-dropzone" htmlFor="leaf-image">
-              <span className="upload-icon" aria-hidden="true">
-                ↑
-              </span>
-              <span className="upload-prompt">
-                <strong>{file ? file.name : 'Choose a photo'}</strong>
-                <span>{file ? 'Select another image' : 'Browse files or take a photo'}</span>
-              </span>
-              <input
-                ref={fileInputRef}
-                id="leaf-image"
-                type="file"
-                accept="image/jpeg,image/png"
-                capture="environment"
-                onChange={handleFileChange}
-              />
-            </label>
-
-            {previewUrl && (
-              <div className="preview-frame">
-                <img src={previewUrl} alt="Selected leaf preview" />
-              </div>
-            )}
-
-            <button
-              className="diagnosis-submit"
-              type="submit"
-              disabled={!file || diagnosisMutation.isPending}
-            >
-              {diagnosisMutation.isPending ? 'Checking your photo...' : 'Submit for diagnosis'}
-            </button>
-          </form>
+          <UploadForm
+            file={file}
+            previewUrl={previewUrl}
+            isPending={isSubmitting}
+            onSelectFile={handleFileChange}
+            onSubmit={handleSubmit}
+          />
 
           {error && (
             <p className="feedback-message feedback-error" role="alert">
@@ -201,79 +362,12 @@ export function ImageUpload({ parcelId, parcelName, onResultChange }: ImageUploa
       )}
 
       {diagnosis && (
-        <section className="diagnosis-result" aria-label="Diagnosis result" aria-live="polite">
-          <div className="diagnosis-result-top">
-            {previewUrl && (
-              <div className="diagnosis-result-image">
-                <img src={previewUrl} alt="Leaf submitted for diagnosis" />
-              </div>
-            )}
-            <div className="diagnosis-result-summary">
-              <span className="result-label">DIAGNOSIS RESULT</span>
-              <p className="result-parcel">
-                Analyzed leaf from <strong>{parcelName}</strong>
-              </p>
-              <span className="result-crop">{diagnosis.crop ?? 'Crop not identified'}</span>
-              <span
-                className={`result-status result-status-${hasCropMismatch ? 'mismatch' : diagnosis.status}`}
-              >
-                {hasCropMismatch ? 'Crop mismatch' : diagnosisStatusDetails[diagnosis.status].label}
-              </span>
-              {hasCropMismatch ? (
-                <p className="diagnosis-guidance diagnosis-guidance-mismatch" role="alert">
-                  This photo does not look like the crop selected for this parcel. Check the
-                  selected crop or upload a clear photo of that crop. Disease predictions are hidden
-                  because a crop mismatch can make them unreliable.
-                </p>
-              ) : diagnosisStatusDetails[diagnosis.status].message ? (
-                <p className={`diagnosis-guidance diagnosis-guidance-${diagnosis.status}`}>
-                  {diagnosisStatusDetails[diagnosis.status].message}
-                </p>
-              ) : null}
-            </div>
-          </div>
-
-          {!hasCropMismatch && (
-            <div className="prediction-list">
-              <h3 id="diagnosis-result-title">Most likely diseases</h3>
-              {diagnosis.topPredictions.length > 0 ? (
-                diagnosis.topPredictions.map((prediction, index) => {
-                  const confidence = Math.round(prediction.probability * 100)
-                  const barWidth = Math.min(100, Math.max(0, prediction.probability * 100))
-
-                  return (
-                    <div
-                      className={`prediction-row${index === 0 ? ' prediction-row-top' : ''}`}
-                      key={prediction.label}
-                    >
-                      <span className="prediction-name">
-                        {prediction.disease.replaceAll('_', ' ')}
-                      </span>
-                      <span
-                        className="prediction-bar"
-                        role="progressbar"
-                        aria-label={`${prediction.disease.replaceAll('_', ' ')} confidence`}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-valuenow={confidence}
-                      >
-                        <span style={{ width: `${barWidth}%` }} />
-                      </span>
-                      <span className="prediction-percent">{confidence}%</span>
-                    </div>
-                  )
-                })
-              ) : (
-                <p className="prediction-empty">
-                  {diagnosisStatusDetails[diagnosis.status].emptyMessage}
-                </p>
-              )}
-            </div>
-          )}
-          <button className="new-review-button" type="button" onClick={handleNewReview}>
-            New review
-          </button>
-        </section>
+        <DiagnosisResult
+          diagnosis={diagnosis.result}
+          parcelName={diagnosis.parcelName}
+          previewUrl={previewUrl}
+          onNewReview={handleNewReview}
+        />
       )}
     </section>
   )

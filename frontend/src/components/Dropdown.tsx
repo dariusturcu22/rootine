@@ -3,7 +3,7 @@ import { StatusChip, type StatusChipStatus } from './StatusChip'
 
 export interface DropdownOption {
   description?: string
-  status: StatusChipStatus
+  status?: StatusChipStatus
   title: string
   value: string
 }
@@ -138,10 +138,18 @@ export function Dropdown({
               <span className="dropdown-option-copy">
                 <span className="dropdown-option-title">{option.title}</span>
                 {option.description && (
-                  <span className="dropdown-option-description">{option.description}</span>
+                  <>
+                    {' '}
+                    <span className="dropdown-option-description">{option.description}</span>
+                  </>
                 )}
               </span>
-              <StatusChip status={option.status} />
+              {option.status && (
+                <>
+                  {' '}
+                  <StatusChip status={option.status} />
+                </>
+              )}
             </div>
           ))}
         </div>

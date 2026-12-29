@@ -9,10 +9,7 @@ import tseslint from 'typescript-eslint'
 const minimumIdentifierLength = 2
 const maximumLinesPerFunction = 200
 
-const lintBaselineFiles = [
-  'src/features/diagnosis/components/ImageUpload.tsx',
-  'src/test/msw/handlers.ts',
-]
+const lintBaselineFiles = ['src/test/msw/handlers.ts']
 
 export default defineConfig([
   globalIgnores(['dist', 'coverage', 'src/types/api.ts']),
