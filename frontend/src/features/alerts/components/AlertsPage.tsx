@@ -153,7 +153,7 @@ export function AlertsPage() {
                 <p>The alert stream is being established.</p>
               </>
             )}
-            <Link className="alerts-risk-link" to="/risk">
+            <Link className="alerts-risk-link" to="/">
               View field risk
             </Link>
           </div>

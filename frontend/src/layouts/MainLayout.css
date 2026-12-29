@@ -17,7 +17,7 @@
   gap: var(--space-6);
   padding: var(--space-6) var(--space-4);
   border-right: 1px solid var(--color-border);
-  border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+  border-radius: 0;
   background: var(--color-bark);
   color: var(--color-surface);
   overflow-y: auto;
@@ -225,6 +225,15 @@
   overflow: auto;
 }
 
+.app-main-map {
+  display: flex;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
 .mobile-header {
   display: none;
 }
@@ -251,6 +260,8 @@
     align-items: center;
     justify-content: space-between;
     padding: 0 var(--space-4);
+    border: 0;
+    border-radius: 0;
     background: var(--color-page);
   }
 
@@ -297,6 +308,19 @@
       calc(var(--mobile-navigation-height) + var(--space-4) + env(safe-area-inset-bottom));
   }
 
+  .app-main-map {
+    height: calc(
+      100vh - var(--mobile-header-height) - var(--mobile-navigation-height) - 2 * var(--space-2) -
+        1px - env(safe-area-inset-bottom)
+    );
+    height: calc(
+      100dvh - var(--mobile-header-height) - var(--mobile-navigation-height) - 2 * var(--space-2) -
+        1px - env(safe-area-inset-bottom)
+    );
+    min-height: 0;
+    padding: 0;
+  }
+
   .mobile-bottom-nav {
     position: fixed;
     z-index: 10;
@@ -309,7 +333,7 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     padding: var(--space-2) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom));
     border-top: 1px solid rgb(255 255 255 / 18%);
-    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    border-radius: 0;
     background: var(--color-bark);
     box-shadow: var(--shadow-md);
   }

@@ -11,7 +11,6 @@ const maximumLinesPerFunction = 200
 
 const lintBaselineFiles = [
   'src/features/diagnosis/components/ImageUpload.tsx',
-  'src/features/maps/components/MapView.tsx',
   'src/test/msw/handlers.ts',
 ]
 

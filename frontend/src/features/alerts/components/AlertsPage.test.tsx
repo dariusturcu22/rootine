@@ -38,7 +38,7 @@ describe('AlertsPage', () => {
     expect(screen.getByRole('heading', { name: 'Alerts' })).toBeInTheDocument()
     expect(screen.getByText('Connecting')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Connecting to live alerts' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'View field risk' })).toHaveAttribute('href', '/risk')
+    expect(screen.getByRole('link', { name: 'View field risk' })).toHaveAttribute('href', '/')
     expect(screen.getByText('Alerts stay here for this session only.')).toBeInTheDocument()
   })
 

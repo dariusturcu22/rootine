@@ -1,12 +1,5 @@
-import { useQueries, useQuery } from '@tanstack/react-query'
-import { getParcelRisk, getParcels } from '../../../lib/apiClient'
-
-export function useRiskParcels() {
-  return useQuery({
-    queryKey: ['parcels'],
-    queryFn: getParcels,
-  })
-}
+import { useQueries } from '@tanstack/react-query'
+import { getParcelRisk } from '../../../lib/apiClient'
 
 export function useParcelRisks(parcelIds: string[]) {
   return useQueries({

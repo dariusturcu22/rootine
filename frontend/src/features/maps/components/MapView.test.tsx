@@ -1,13 +1,20 @@
 import type { ReactNode } from 'react'
-import type { DrawEvents } from 'leaflet'
+import { CRS, latLng, polygon, type DrawEvents } from 'leaflet'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { MemoryRouter } from 'react-router'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { deleteParcel, type Crop, type HeatmapPoint } from '../../../lib/apiClient'
+import {
+  deleteParcel,
+  type Crop,
+  type Parcel,
+  type ParcelInput,
+  type ParcelRisk,
+} from '../../../lib/apiClient'
 import { server } from '../../../test/msw/server'
+import { MapNotices } from './MapNotices'
 import { MapView } from './MapView'
 
 vi.mock('../../../lib/apiClient', async () => {
@@ -29,7 +36,6 @@ type MapContainerMockProps = {
 type EditControlMockProps = {
   position: string
   onCreated: (event: DrawEvents.Created) => void
-  onEditStop: (event: DrawEvents.EditStop) => void
   draw: {
     polygon: boolean
     rectangle: boolean
@@ -42,6 +48,7 @@ type EditControlMockProps = {
 
 type PolygonMockProps = {
   positions: [number, number][]
+  pathOptions: { fillColor: string }
   children?: ReactNode
   eventHandlers?: {
     click: (event: { latlng: { lat: number; lng: number } }) => void
@@ -50,70 +57,48 @@ type PolygonMockProps = {
 
 type CircleMarkerMockProps = {
   center: [number, number]
-  pathOptions: { fillColor: string }
+  radius: number
+  pathOptions: { color: string; fillColor: string }
   eventHandlers?: { click: () => void }
 }
 
 const editControlProps = vi.fn<(props: EditControlMockProps) => void>()
+const invalidateMapSize = vi.hoisted(() => vi.fn())
 const registeredMapEvents: Array<{
   zoomend: (event: { target: { getZoom: () => number } }) => void
 }> = []
-const sampleHeatmapPoints: HeatmapPoint[] = [
-  {
-    parcelId: '3b241101-e2bb-4255-8caf-4136c566a962',
-    name: 'Low field',
-    crop: 'potato',
-    latitude: 46.7,
-    longitude: 23.5,
-    level: 'low',
-    riskIndex: 12,
-    generatedAt: '2026-11-01T06:00:00Z',
-  },
-  {
-    parcelId: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
-    name: 'Medium field',
-    crop: 'tomato',
-    latitude: 46.6,
-    longitude: 24.2,
-    level: 'medium',
-    riskIndex: 42,
-    generatedAt: '2026-11-01T06:00:00Z',
-  },
-  {
-    parcelId: '9a1c7f52-6b3e-4c1a-9d0e-1f2a3b4c5d6e',
-    name: 'High field',
-    crop: 'potato',
-    latitude: 46.8,
-    longitude: 24.4,
-    level: 'high',
-    riskIndex: 82,
-    generatedAt: '2026-11-01T06:00:00Z',
-  },
-  {
-    parcelId: '11111111-2222-4333-8444-555555555555',
-    name: 'Unmodelled field',
-    crop: 'tomato',
-    latitude: 46.9,
-    longitude: 24.6,
-    level: 'not_modelled',
-    riskIndex: 0,
-    generatedAt: '2026-11-01T06:00:00Z',
-  },
-]
+const registeredDrawEvents = new Map<string, () => void>()
+const mapProjection = {
+  project: ([latitude, longitude]: [number, number], zoom: number) =>
+    CRS.EPSG3857.latLngToPoint(latLng(latitude, longitude), zoom),
+}
+const highRisk: ParcelRisk = {
+  parcelId: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+  crop: 'tomato',
+  level: 'high',
+  riskIndex: 100,
+  reason: 'Conditions are favourable for disease.',
+  diseases: [],
+  generatedAt: '2026-11-01T06:00:00Z',
+}
 
 function renderMapView() {
   registeredMapEvents.length = 0
+  registeredDrawEvents.clear()
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
 
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter>
-        <MapView />
-      </MemoryRouter>
-    </QueryClientProvider>,
-  )
+  return {
+    queryClient,
+    ...render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <MapView />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    ),
+  }
 }
 
 vi.mock('react-leaflet', () => ({
@@ -123,38 +108,42 @@ vi.mock('react-leaflet', () => ({
     </div>
   ),
   TileLayer: () => <div data-testid="tile-layer" />,
-  CircleMarker: ({ center, pathOptions, eventHandlers }: CircleMarkerMockProps) => (
+  CircleMarker: ({ center, radius, pathOptions, eventHandlers }: CircleMarkerMockProps) => (
     <button
       data-testid="risk-marker"
       data-position={center.join(',')}
       data-color={pathOptions.fillColor}
+      data-stroke={pathOptions.color}
+      data-radius={radius}
       onClick={() => eventHandlers?.click()}
     />
   ),
   FeatureGroup: ({ children }: { children?: ReactNode }) => (
     <div data-testid="feature-group">{children}</div>
   ),
-  Polygon: ({ positions, children, eventHandlers }: PolygonMockProps) => (
+  Polygon: ({ positions, children, eventHandlers, pathOptions }: PolygonMockProps) => (
     <div
       data-testid="parcel-polygon"
       data-positions={JSON.stringify(positions)}
+      data-color={pathOptions.fillColor}
       onClick={() => eventHandlers?.click({ latlng: { lat: 46.7, lng: 24.1 } })}
     >
       {children}
     </div>
   ),
-  Popup: ({ children }: { children?: ReactNode }) => (
-    <div data-testid="parcel-popup">{children}</div>
-  ),
   Tooltip: ({ children }: { children?: ReactNode }) => (
     <span data-testid="parcel-label">{children}</span>
   ),
+  useMap: () => mapProjection,
   useMapEvents: (handlers: (typeof registeredMapEvents)[number]) => {
     registeredMapEvents.push(handlers)
     return {
       getContainer: () => document.createElement('div'),
-      on: vi.fn(),
-      off: vi.fn(),
+      invalidateSize: invalidateMapSize,
+      on: (name: string, handler: () => void) => registeredDrawEvents.set(name, handler),
+      off: (name: string, handler: () => void) => {
+        if (registeredDrawEvents.get(name) === handler) registeredDrawEvents.delete(name)
+      },
     }
   },
 }))
@@ -179,6 +168,32 @@ describe('MapView', () => {
     expect(screen.getByTestId('map-container')).toHaveAttribute('data-zoom', '6')
   })
 
+  it('updates the Leaflet size when its container changes', () => {
+    let resize: (() => void) | undefined
+    const disconnect = vi.fn()
+    class ResizeObserverMock implements ResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        resize = () => callback([], this)
+      }
+
+      observe() {}
+      unobserve() {}
+      disconnect = disconnect
+    }
+
+    vi.stubGlobal('ResizeObserver', ResizeObserverMock)
+    const { unmount } = renderMapView()
+    try {
+      expect(resize).toBeDefined()
+      resize?.()
+      expect(invalidateMapSize).toHaveBeenCalled()
+    } finally {
+      unmount()
+      vi.unstubAllGlobals()
+    }
+    expect(disconnect).toHaveBeenCalled()
+  })
+
   it('renders imagery, boundary, and polygon drawing controls', () => {
     renderMapView()
 
@@ -189,7 +204,6 @@ describe('MapView', () => {
     expect(editControlProps).toHaveBeenLastCalledWith(
       expect.objectContaining({
         position: 'topright',
-        onEditStop: expect.any(Function),
         draw: {
           polygon: true,
           rectangle: false,
@@ -226,7 +240,127 @@ describe('MapView', () => {
       expect(screen.getByText('Parcel name')).toBeInTheDocument()
     })
   })
+})
 
+describe('MapView parcel interactions', () => {
+  it('rejects a drawn parcel outside the WGS 84 coordinate limits', async () => {
+    renderMapView()
+    await screen.findAllByTestId('parcel-polygon')
+    const onCreated = editControlProps.mock.lastCall?.[0].onCreated
+    if (!onCreated) throw new Error('Expected EditControl to receive an onCreated handler')
+    const layer = polygon([
+      [45, 181],
+      [45, 182],
+      [46, 181],
+    ])
+    const remove = vi.spyOn(layer, 'remove')
+
+    act(() => {
+      onCreated({
+        type: 'draw:created',
+        layerType: 'polygon',
+        layer,
+        target: layer,
+        sourceTarget: layer,
+        propagatedFrom: layer,
+        popup: null,
+      })
+    })
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The parcel geometry must be a valid polygon.',
+    )
+    expect(remove).toHaveBeenCalledOnce()
+    expect(screen.queryByLabelText('Parcel name')).not.toBeInTheDocument()
+  })
+
+  it('rejects a drawn parcel that overlaps a loaded field', async () => {
+    renderMapView()
+    await screen.findAllByTestId('parcel-polygon')
+    const onCreated = editControlProps.mock.lastCall?.[0].onCreated
+    if (!onCreated) throw new Error('Expected EditControl to receive an onCreated handler')
+    const layer = polygon([
+      [46.501, 24.101],
+      [46.501, 24.102],
+      [46.502, 24.101],
+    ])
+    const remove = vi.spyOn(layer, 'remove')
+
+    act(() => {
+      onCreated({
+        type: 'draw:created',
+        layerType: 'polygon',
+        layer,
+        target: layer,
+        sourceTarget: layer,
+        propagatedFrom: layer,
+        popup: null,
+      })
+    })
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'This parcel overlaps an existing parcel. Draw a different area.',
+    )
+    expect(remove).toHaveBeenCalledOnce()
+    expect(screen.queryByLabelText('Parcel name')).not.toBeInTheDocument()
+  })
+
+  it('saves a drawn parcel and removes its temporary layer', async () => {
+    let saved: ParcelInput | undefined
+    server.use(
+      http.post<Record<string, string>, ParcelInput>('*/api/parcels', async ({ request }) => {
+        saved = await request.json()
+        return HttpResponse.json({ ...saved, id: 'new-parcel', createdAt: '2026-11-02T06:00:00Z' })
+      }),
+    )
+    const user = userEvent.setup()
+    renderMapView()
+    await screen.findAllByTestId('parcel-polygon')
+    const onCreated = editControlProps.mock.lastCall?.[0].onCreated
+    if (!onCreated) throw new Error('Expected EditControl to receive an onCreated handler')
+    const layer = polygon([
+      [45, 25],
+      [45, 25.1],
+      [45.1, 25],
+    ])
+    const remove = vi.spyOn(layer, 'remove')
+
+    act(() => {
+      onCreated({
+        type: 'draw:created',
+        layerType: 'polygon',
+        layer,
+        target: layer,
+        sourceTarget: layer,
+        propagatedFrom: layer,
+        popup: null,
+      })
+    })
+    await user.type(screen.getByLabelText('Parcel name'), 'New field')
+    await user.selectOptions(await screen.findByLabelText('Crop'), 'potato')
+    await user.click(screen.getByRole('button', { name: 'Save parcel' }))
+
+    await waitFor(() => expect(remove).toHaveBeenCalledOnce())
+    expect(saved).toEqual({
+      name: 'New field',
+      crop: 'potato',
+      geometry: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [25, 45],
+            [25.1, 45],
+            [25, 45.1],
+            [25, 45],
+          ],
+        ],
+      },
+    })
+    expect(screen.queryByLabelText('Parcel name')).not.toBeInTheDocument()
+  })
+})
+
+describe('MapView parcel selection', () => {
   it('loads and renders parcels returned by MSW', async () => {
     renderMapView()
 
@@ -263,11 +397,41 @@ describe('MapView', () => {
 
     await userEvent.click(screen.getAllByTestId('parcel-polygon')[0]!)
 
-    expect(screen.getByTestId('parcel-popup')).toHaveTextContent('South field')
-    expect(screen.getByTestId('parcel-popup')).toHaveTextContent('tomato')
+    const panel = screen.getByRole('complementary', { name: 'Field details' })
+    expect(panel).toHaveTextContent('South field')
+    expect(panel).toHaveTextContent('tomato')
+    expect(within(panel).getByRole('region', { name: 'Field information' })).toHaveAttribute(
+      'tabindex',
+      '0',
+    )
     expect(screen.getByRole('link', { name: 'Diagnose a leaf' })).toHaveAttribute(
       'href',
       '/diagnosis?parcelId=7c9e6679-7425-40de-944b-e07fc1f90ae7',
+    )
+    expect(screen.getByTestId('map-container')).not.toContainElement(panel)
+    await userEvent.click(within(panel).getByRole('button', { name: 'Close field details' }))
+    expect(screen.queryByRole('complementary', { name: 'Field details' })).not.toBeInTheDocument()
+  })
+
+  it('closes the field panel during editing and permits selection again afterwards', async () => {
+    const user = userEvent.setup()
+    renderMapView()
+    const markers = await screen.findAllByTestId('risk-marker')
+    await user.click(markers[0]!)
+    expect(screen.getByRole('complementary', { name: 'Field details' })).toBeInTheDocument()
+
+    const onCreated = editControlProps.mock.lastCall?.[0].onCreated
+    act(() => registeredDrawEvents.get('draw:editstart')?.())
+    expect(screen.queryByRole('complementary', { name: 'Field details' })).not.toBeInTheDocument()
+    expect(editControlProps.mock.lastCall?.[0].onCreated).toBe(onCreated)
+    expect(screen.queryAllByTestId('risk-marker')).toHaveLength(0)
+    await user.click(screen.getAllByTestId('parcel-polygon')[0]!)
+    expect(screen.queryByRole('complementary', { name: 'Field details' })).not.toBeInTheDocument()
+
+    act(() => registeredDrawEvents.get('draw:editstop')?.())
+    await user.click(screen.getAllByTestId('risk-marker')[1]!)
+    expect(screen.getByRole('complementary', { name: 'Field details' })).toHaveTextContent(
+      'North field',
     )
   })
 
@@ -295,40 +459,259 @@ describe('MapView', () => {
       )
     })
   })
-})
 
-describe('MapView heatmap markers', () => {
-  it('plots every heatmap point with a color for its risk level', async () => {
-    server.use(http.get('*/api/risk/heatmap', () => HttpResponse.json(sampleHeatmapPoints)))
-
+  it('shows a friendly message when deleting a parcel fails', async () => {
+    vi.mocked(deleteParcel).mockRejectedValueOnce(new Error('Request failed with status 502'))
+    const user = userEvent.setup()
     renderMapView()
 
-    await waitFor(() => {
-      expect(screen.getAllByTestId('risk-marker')).toHaveLength(sampleHeatmapPoints.length)
-    })
+    await user.click(await screen.findByRole('button', { name: 'Delete parcel mode' }))
+    await user.click((await screen.findAllByTestId('parcel-polygon'))[0]!)
+    await user.click(screen.getByRole('button', { name: /^Delete parcel$/ }))
 
-    expect(
-      screen.getAllByTestId('risk-marker').map((marker) => marker.getAttribute('data-color')),
-    ).toEqual([
-      'var(--color-risk-low)',
-      'var(--color-risk-medium)',
-      'var(--color-risk-high)',
-      'var(--color-risk-unavailable)',
-    ])
-    expect(
-      screen.getAllByTestId('risk-marker').map((marker) => marker.getAttribute('data-position')),
-    ).toEqual(['46.7,23.5', '46.6,24.2', '46.8,24.4', '46.9,24.6'])
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Unable to delete parcel. Please try again.',
+    )
   })
+})
 
-  it('opens a popup with the parcel name and risk level', async () => {
+describe('MapNotices', () => {
+  it('does not expose technical API error messages', () => {
+    const error = new Error('Request failed with status 502')
+    render(
+      <MapNotices
+        drawError={null}
+        parcelError={error}
+        riskError={false}
+        cropsError={error}
+        createError={error}
+      />,
+    )
+
+    expect(screen.getAllByRole('alert').map((notice) => notice.textContent)).toEqual([
+      'Unable to load parcels. Please try again.',
+      'Unable to load crops. Please try again.',
+      'Unable to save parcel. Please try again.',
+    ])
+  })
+})
+
+describe('MapView risk markers', () => {
+  it('uses the live assessment for markers, polygons and details when stored risk is missing', async () => {
+    server.use(
+      http.get('*/api/risk/heatmap', () => HttpResponse.json([])),
+      http.get('*/api/parcels/:id/risk', ({ params }) =>
+        params.id === highRisk.parcelId
+          ? HttpResponse.json(highRisk)
+          : new HttpResponse(null, { status: 502 }),
+      ),
+    )
+
     renderMapView()
 
     const markers = await screen.findAllByTestId('risk-marker')
+    await waitFor(() => {
+      expect(markers[0]).toHaveAttribute('data-color', 'var(--color-risk-high)')
+      expect(markers[1]).toHaveAttribute('data-color', 'var(--color-muted)')
+    })
+    const legend = screen.getByLabelText('Risk level legend')
+    expect(within(legend).getByText('Pending or unavailable')).toBeInTheDocument()
+    expect(within(legend).queryByText('Not modelled')).not.toBeInTheDocument()
+    expect(screen.getAllByTestId('parcel-polygon')[0]).toHaveAttribute(
+      'data-color',
+      'var(--color-risk-high)',
+    )
     await userEvent.click(markers[0]!)
+    const panel = screen.getByRole('complementary', { name: 'Field details' })
+    expect(within(panel).getByText('High risk')).toHaveClass('status-chip-high')
+    expect(within(panel).getByText(highRisk.reason)).toBeInTheDocument()
+  })
 
-    expect(screen.getByTestId('parcel-popup')).toHaveTextContent('North field')
-    expect(screen.getByTestId('parcel-popup')).toHaveTextContent('Medium')
-    expect(screen.getByTestId('parcel-popup')).not.toHaveTextContent(/reason/i)
+  it('shows an error and hides stale risk when a live assessment cannot be refreshed', async () => {
+    const { queryClient } = renderMapView()
+    const markers = await screen.findAllByTestId('risk-marker')
+    await waitFor(() =>
+      expect(markers[1]).toHaveAttribute('data-color', 'var(--color-risk-medium)'),
+    )
+
+    server.use(
+      http.get(
+        '*/api/parcels/3b241101-e2bb-4255-8caf-4136c566a962/risk',
+        () => new HttpResponse(null, { status: 502 }),
+      ),
+    )
+    await act(() =>
+      queryClient.invalidateQueries({
+        queryKey: ['parcels', '3b241101-e2bb-4255-8caf-4136c566a962', 'risk'],
+      }),
+    )
+
+    await waitFor(() => expect(markers[1]).toHaveAttribute('data-color', 'var(--color-muted)'))
+    expect(screen.getByRole('alert')).toHaveTextContent('Some field risks could not be loaded.')
+    await userEvent.click(markers[1]!)
+    expect(
+      screen.getByText('Unable to load risk for this field. Please try again.'),
+    ).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('complementary', { name: 'Field details' })).queryByText(
+        'Moderate risk',
+      ),
+    ).not.toBeInTheDocument()
+  })
+
+  it('opens parcel and detailed risk information from a low-zoom marker', async () => {
+    renderMapView()
+
+    const markers = await screen.findAllByTestId('risk-marker')
+    await userEvent.click(markers[1]!)
+
+    expect(screen.getByRole('complementary', { name: 'Field details' })).toHaveTextContent(
+      'North field',
+    )
+    expect(await screen.findByText('Disease risks')).toBeInTheDocument()
+    expect(screen.getByText('late blight')).toBeInTheDocument()
+  })
+
+  it('highlights a selected marker and restores its size when the panel closes', async () => {
+    const user = userEvent.setup()
+    renderMapView()
+    const markers = await screen.findAllByTestId('risk-marker')
+    expect(markers[0]).toHaveAttribute('data-stroke', 'var(--color-surface)')
+    expect(markers[0]).toHaveAttribute('data-radius', '10')
+
+    await user.click(markers[0]!)
+    expect(markers[0]).toHaveAttribute('data-radius', '14')
+    expect(markers[1]).toHaveAttribute('data-radius', '10')
+    await user.click(screen.getByRole('button', { name: 'Close field details' }))
+    expect(markers[0]).toHaveAttribute('data-radius', '10')
+  })
+
+  it('explains when a selected parcel is unavailable', async () => {
+    server.use(http.get('*/api/parcels/:id/risk', () => new HttpResponse(null, { status: 404 })))
+    renderMapView()
+
+    await userEvent.click((await screen.findAllByTestId('risk-marker'))[0]!)
+    expect(
+      await screen.findByText('This field is unavailable. It may have been removed.'),
+    ).toBeInTheDocument()
+  })
+})
+
+describe('MapView legend and zoom', () => {
+  it('toggles parcel risk colours and the legend without hiding parcels', async () => {
+    const user = userEvent.setup()
+    renderMapView()
+
+    await waitFor(() => expect(screen.getAllByTestId('risk-marker')).toHaveLength(2))
+    expect(screen.getByLabelText('Risk level legend')).toBeInTheDocument()
+    await user.click(screen.getByRole('switch', { name: 'Risk map' }))
+    expect(screen.queryByLabelText('Risk level legend')).not.toBeInTheDocument()
+    expect(screen.getAllByTestId('risk-marker')).toHaveLength(2)
+    expect(screen.getAllByTestId('risk-marker')[0]).toHaveAttribute(
+      'data-color',
+      'var(--color-green)',
+    )
+    expect(screen.getAllByTestId('parcel-polygon')[0]).toHaveAttribute(
+      'data-color',
+      'var(--color-light-green)',
+    )
+    await user.click(screen.getByRole('switch', { name: 'Risk map' }))
+    expect(screen.getByLabelText('Risk level legend')).toBeInTheDocument()
+  })
+
+  it('shows grey legend entries only when they are present on the map', async () => {
+    renderMapView()
+
+    const legend = screen.getByLabelText('Risk level legend')
+    for (const label of ['High', 'Moderate', 'Low']) {
+      expect(within(legend).getByText(label)).toBeInTheDocument()
+    }
+    expect(await within(legend).findByText('Not modelled')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(within(legend).queryByText('Pending or unavailable')).not.toBeInTheDocument()
+    })
+  })
+
+  it('keeps only the three risk levels when all fields have modelled results', async () => {
+    server.use(http.get('*/api/parcels/:id/risk', () => HttpResponse.json(highRisk)))
+    renderMapView()
+
+    await waitFor(() => {
+      expect(screen.getAllByTestId('risk-marker')[0]).toHaveAttribute(
+        'data-color',
+        'var(--color-risk-high)',
+      )
+    })
+    const legend = screen.getByLabelText('Risk level legend')
+    await waitFor(() =>
+      expect(within(legend).queryByText('Pending or unavailable')).not.toBeInTheDocument(),
+    )
+    expect(within(legend).queryByText('Not modelled')).not.toBeInTheDocument()
+  })
+
+  it('switches from markers to labelled polygons once the parcels are visible', async () => {
+    renderMapView()
+    await screen.findAllByTestId('risk-marker')
+    registeredMapEvents.at(-1)?.zoomend({ target: { getZoom: () => 12 } })
+    await waitFor(() => expect(screen.queryAllByTestId('risk-marker')).toHaveLength(0))
+    expect(screen.getAllByTestId('parcel-label')).toHaveLength(2)
+  })
+
+  it('shows circles only for parcels too small at the current zoom', async () => {
+    const parcels: Parcel[] = [
+      {
+        id: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+        name: 'Large field',
+        crop: 'tomato',
+        createdAt: '2026-11-02T06:00:00Z',
+        geometry: {
+          type: 'Polygon',
+          coordinates: [
+            [
+              [20, 45],
+              [26, 45],
+              [26, 48],
+              [20, 48],
+              [20, 45],
+            ],
+          ],
+        },
+      },
+      {
+        id: '3b241101-e2bb-4255-8caf-4136c566a962',
+        name: 'Small field',
+        crop: 'potato',
+        createdAt: '2026-11-01T08:00:00Z',
+        geometry: {
+          type: 'Polygon',
+          coordinates: [
+            [
+              [23.59, 46.77],
+              [23.6, 46.77],
+              [23.6, 46.78],
+              [23.59, 46.78],
+              [23.59, 46.77],
+            ],
+          ],
+        },
+      },
+    ]
+    server.use(http.get('*/api/parcels', () => HttpResponse.json(parcels)))
+    renderMapView()
+
+    await waitFor(() => expect(screen.getAllByTestId('parcel-polygon')).toHaveLength(2))
+    expect(screen.getAllByTestId('risk-marker')).toHaveLength(1)
+    expect(screen.getByTestId('risk-marker')).toHaveAttribute(
+      'data-position',
+      '46.775000000000006,23.595',
+    )
+
+    act(() => registeredMapEvents.at(-1)?.zoomend({ target: { getZoom: () => 9 } }))
+    expect(screen.getAllByTestId('risk-marker')).toHaveLength(1)
+    act(() => registeredMapEvents.at(-1)?.zoomend({ target: { getZoom: () => 12 } }))
+    expect(screen.queryAllByTestId('risk-marker')).toHaveLength(0)
+    act(() => registeredMapEvents.at(-1)?.zoomend({ target: { getZoom: () => 1 } }))
+    expect(screen.getAllByTestId('risk-marker')).toHaveLength(2)
   })
 })
 

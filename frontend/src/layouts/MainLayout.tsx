@@ -239,7 +239,7 @@ function MainLayoutContent() {
         <RootineBrand />
         <MobileAccountChip email={userQuery.data?.email} />
       </header>
-      <main className="app-main">
+      <main className={`app-main${location.pathname === '/' ? ' app-main-map' : ''}`}>
         <Outlet />
       </main>
       <NavigationMenu
