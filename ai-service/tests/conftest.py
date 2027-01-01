@@ -12,7 +12,7 @@ from app.main import create_app
 from tests.fakes import TOMATO_EARLY_BLIGHT, FakeSession, logits_favouring, uncalibrated
 
 MODEL_DIR = Path(__file__).resolve().parent.parent / "models" / "plant-v1"
-MODEL_DESCRIPTION_FILES = ("labels.csv", "crops.json", "metadata.json")
+MODEL_DESCRIPTION_FILES = ("labels.csv", "crops.json", "metadata.json", "recommendations.json")
 
 
 @pytest.fixture

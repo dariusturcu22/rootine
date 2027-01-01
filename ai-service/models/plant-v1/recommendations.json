@@ -1,0 +1,260 @@
+{
+  "disclaimer": "A suggestion, not a lab result.",
+  "recommendations": {
+    "apple_apple_scab": {
+      "steps": [
+        "Rake and remove fallen leaves under the trees to reduce overwintering spores.",
+        "Prune the canopy to improve airflow so leaves dry faster after rain.",
+        "Check nearby trees and take a follow-up photo in 3 to 5 days."
+      ],
+      "source": "University of Minnesota Extension - Apple Scab"
+    },
+    "apple_black_rot": {
+      "steps": [
+        "Prune out dead wood, branch cankers, and mummified fruit away from the orchard.",
+        "Sanitize pruning tools between cuts to avoid spreading infection.",
+        "Inspect surrounding trees for leaf spots and fruit rot."
+      ],
+      "source": "Cornell CALS - Apple Black Rot"
+    },
+    "apple_cedar_apple_rust": {
+      "steps": [
+        "Remove heavily spotted leaves where practical and monitor fruit for lesions.",
+        "Check for nearby juniper or cedar trees with orange galls that host the fungus.",
+        "Record the affected trees so preventative timing can be planned before next spring."
+      ],
+      "source": "Penn State Extension - Cedar Apple Rust"
+    },
+    "apple_healthy": {
+      "steps": [
+        "No disease signs detected; continue routine weekly leaf checks.",
+        "Keep the canopy pruned for good airflow and clear fallen leaves after harvest."
+      ],
+      "source": "Penn State Extension - Apple IPM"
+    },
+    "cherry_powdery_mildew": {
+      "steps": [
+        "Prune crowded shoots and water sprouts to improve airflow and sunlight in the canopy.",
+        "Avoid excessive nitrogen fertilization that drives tender, susceptible new growth.",
+        "Inspect young shoot tips across nearby trees and recheck in 3 to 5 days."
+      ],
+      "source": "UC IPM - Cherry Powdery Mildew"
+    },
+    "cherry_healthy": {
+      "steps": [
+        "No disease signs detected; keep checking young shoots during warm, dry spells.",
+        "Maintain balanced irrigation and open canopy pruning."
+      ],
+      "source": "UC IPM - Cherry Pest Management Guidelines"
+    },
+    "corn_cercospora_leaf_spot_gray_leaf_spot": {
+      "steps": [
+        "Scout the field to see whether lesions have reached the ear leaf or upper canopy.",
+        "Avoid overhead irrigation late in the day to limit extended leaf wetness.",
+        "Plan crop rotation and residue management after harvest to reduce inoculum."
+      ],
+      "source": "Purdue Extension - Gray Leaf Spot of Corn"
+    },
+    "corn_common_rust": {
+      "steps": [
+        "Inspect upper and lower leaf surfaces across several rows to gauge spread.",
+        "Monitor closely during cool, humid weather when pustules develop fastest.",
+        "Note affected hybrids and take a follow-up photo in 3 to 5 days."
+      ],
+      "source": "University of Minnesota Extension - Common Rust on Corn"
+    },
+    "corn_northern_leaf_blight": {
+      "steps": [
+        "Check whether cigar-shaped lesions are spreading upward toward the ear leaf.",
+        "Scout adjacent rows after humid or rainy weather to track progression.",
+        "Plan crop rotation and residue breakdown after harvest to lower future pressure."
+      ],
+      "source": "Cornell CALS - Northern Corn Leaf Blight"
+    },
+    "corn_healthy": {
+      "steps": [
+        "No disease signs detected; continue scouting lower leaves after humid periods.",
+        "Keep notes on field zones with poor drainage or dense canopy."
+      ],
+      "source": "Purdue Extension - Corn Disease Scouting"
+    },
+    "grape_black_rot": {
+      "steps": [
+        "Remove infected leaves and shriveled mummified berries from vines and the ground.",
+        "Open the canopy with shoot thinning so foliage dries quickly after rain.",
+        "Inspect neighboring vines and recheck clusters in 3 days."
+      ],
+      "source": "Penn State Extension - Grape Black Rot"
+    },
+    "grape_esca_black_measles": {
+      "steps": [
+        "Mark affected vines and prune out dead or declining cordons during dry weather.",
+        "Disinfect pruning shears between vines and remove pruned wood from the vineyard.",
+        "Avoid pruning immediately before rain to reduce trunk wound infection."
+      ],
+      "source": "UC IPM - Grape Esca (Measles)"
+    },
+    "grape_leaf_blight_isariopsis_leaf_spot": {
+      "steps": [
+        "Remove heavily spotted lower leaves and clear fallen leaf debris under the trellis.",
+        "Improve canopy airflow and avoid overhead watering to shorten leaf wetness.",
+        "Check nearby vines and take a new photo in 3 to 5 days."
+      ],
+      "source": "EPPO / Clemson HGIC - Grape Leaf Spot Diseases"
+    },
+    "grape_healthy": {
+      "steps": [
+        "No disease signs detected; continue regular canopy and cluster checks after rain.",
+        "Keep vines well ventilated and clear dropped fruit and leaves after harvest."
+      ],
+      "source": "Penn State Extension - Grape IPM"
+    },
+    "peach_bacterial_spot": {
+      "steps": [
+        "Avoid working in the trees or pruning while foliage is wet.",
+        "Maintain tree vigor with balanced watering and prune to improve air circulation.",
+        "Inspect nearby shoots and fruit for spots and recheck after rainy periods."
+      ],
+      "source": "Clemson HGIC - Peach Bacterial Spot"
+    },
+    "peach_healthy": {
+      "steps": [
+        "No disease signs detected; keep checking leaves and fruit after windy rain.",
+        "Maintain open-center pruning so foliage dries quickly."
+      ],
+      "source": "Clemson HGIC - Peach Diseases"
+    },
+    "pepper_bacterial_spot": {
+      "steps": [
+        "Remove severely spotted leaves and avoid touching plants while foliage is wet.",
+        "Water at the soil line instead of overhead to reduce splash spread.",
+        "Inspect neighboring plants and plan crop rotation away from peppers and tomatoes."
+      ],
+      "source": "University of Minnesota Extension - Bacterial Spot of Pepper"
+    },
+    "pepper_healthy": {
+      "steps": [
+        "No disease signs detected; continue watering at the base rather than over leaves.",
+        "Scout weekly, especially after warm rain or overhead irrigation."
+      ],
+      "source": "University of Minnesota Extension - Pepper Disease Management"
+    },
+    "potato_early_blight": {
+      "steps": [
+        "Remove heavily affected lower leaves and keep them away from healthy rows.",
+        "Water at the base early in the day so foliage dries quickly.",
+        "Check nearby plants and take a new photo in 3 to 5 days."
+      ],
+      "source": "University of Minnesota Extension - Early Blight in Potato"
+    },
+    "potato_late_blight": {
+      "steps": [
+        "Remove and bag infected foliage immediately so spores do not spread in wind or rain.",
+        "Check surrounding rows and nearby tomato plants the same day.",
+        "Consult a local agronomist promptly if wet, cool weather is forecast."
+      ],
+      "source": "AHDB / Cornell CALS - Potato Late Blight"
+    },
+    "potato_healthy": {
+      "steps": [
+        "No disease signs detected; keep scouting lower leaves during humid weather.",
+        "Avoid late-evening overhead watering to keep foliage dry overnight."
+      ],
+      "source": "Cornell CALS - Potato IPM"
+    },
+    "strawberry_leaf_scorch": {
+      "steps": [
+        "Remove and destroy heavily spotted older leaves to reduce spore buildup.",
+        "Water at soil level in the morning and thin crowded plants for faster drying.",
+        "Inspect adjacent beds and recheck foliage in 3 to 5 days."
+      ],
+      "source": "University of Minnesota Extension - Strawberry Leaf Scorch"
+    },
+    "strawberry_healthy": {
+      "steps": [
+        "No disease signs detected; keep beds weed-free and well ventilated.",
+        "Use drip or base watering to keep leaves dry."
+      ],
+      "source": "University of Minnesota Extension - Strawberry IPM"
+    },
+    "tomato_bacterial_spot": {
+      "steps": [
+        "Remove heavily spotted lower leaves and avoid handling plants when wet.",
+        "Switch to base watering and mulch soil to prevent rain splash onto leaves.",
+        "Sanitize tools and check neighboring tomato and pepper plants."
+      ],
+      "source": "Cornell CALS - Tomato Bacterial Spot"
+    },
+    "tomato_early_blight": {
+      "steps": [
+        "Remove affected lower leaves and dispose of them away from the plot.",
+        "Water at the base of the plant and mulch soil to limit splash.",
+        "Inspect surrounding plants and take a new photo in 3 to 5 days."
+      ],
+      "source": "University of Minnesota Extension - Early Blight of Tomato"
+    },
+    "tomato_late_blight": {
+      "steps": [
+        "Remove and bag affected leaves or severely blighted plants immediately.",
+        "Inspect nearby tomato and potato plants the same day for rapid spread.",
+        "Avoid overhead watering and take a follow-up photo within 2 to 3 days."
+      ],
+      "source": "Cornell CALS - Tomato Late Blight"
+    },
+    "tomato_leaf_mold": {
+      "steps": [
+        "Increase ventilation in greenhouses or tunnels and space plants to lower humidity.",
+        "Remove heavily affected lower leaves and avoid wetting foliage when watering.",
+        "Check the undersides of neighboring leaves and recheck in 3 days."
+      ],
+      "source": "University of Minnesota Extension - Tomato Leaf Mold"
+    },
+    "tomato_septoria_leaf_spot": {
+      "steps": [
+        "Prune off infected lower leaves with clean tools and discard away from the garden.",
+        "Water at soil level and mulch around stems to reduce soil splash.",
+        "Check nearby plants and take a follow-up photo in 3 to 5 days."
+      ],
+      "source": "University of Minnesota Extension - Septoria Leaf Spot"
+    },
+    "tomato_spider_mites two-spotted_spider_mite": {
+      "steps": [
+        "Check the undersides of leaves for fine webbing and tiny moving mites.",
+        "Rinse leaf undersides with a steady stream of water and keep plants well watered.",
+        "Inspect adjacent plants and remove heavily infested leaves if spread is localized."
+      ],
+      "source": "UC IPM - Tomato Spider Mites"
+    },
+    "tomato_target_spot": {
+      "steps": [
+        "Remove affected lower leaves and clear fallen plant debris around the base.",
+        "Improve airflow through staking or pruning and avoid overhead irrigation.",
+        "Inspect nearby plants and take a new photo in 3 to 5 days."
+      ],
+      "source": "UF/IFAS Extension - Target Spot of Tomato"
+    },
+    "tomato_tomato_yellow_leaf_curl_virus": {
+      "steps": [
+        "Remove and bag severely infected young plants to prevent spread to healthy rows.",
+        "Check leaf undersides for whiteflies, which transmit this virus between plants.",
+        "Keep weeds cleared around the plot and monitor nearby tomatoes closely."
+      ],
+      "source": "UC IPM - Tomato Yellow Leaf Curl"
+    },
+    "tomato_tomato_mosaic_virus": {
+      "steps": [
+        "Remove and discard infected plants promptly since viral infections cannot be cured.",
+        "Wash hands with soap and disinfect pruning tools before touching healthy plants.",
+        "Inspect neighboring rows for mottled leaves and avoid tobacco contact near plants."
+      ],
+      "source": "University of Minnesota Extension - Tomato Mosaic Virus"
+    },
+    "tomato_healthy": {
+      "steps": [
+        "No disease signs detected; continue watering at the base and scouting weekly.",
+        "Maintain good spacing and airflow as the canopy fills in."
+      ],
+      "source": "Cornell CALS - Tomato IPM"
+    }
+  }
+}

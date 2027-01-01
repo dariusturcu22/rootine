@@ -33,6 +33,7 @@ class PredictResponse(BaseModel):
     crop: str | None
     crop_check: Literal["ok", "mismatch"] | None
     top_predictions: list[Prediction]
+    recommendations: list[str]
     support_level: SupportLevel
     model_version: str
 
