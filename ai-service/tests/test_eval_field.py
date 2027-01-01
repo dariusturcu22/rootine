@@ -74,6 +74,9 @@ def test_metrics_count_the_wrong_answer(classifier, manifest, tmp_path):
     assert metrics["crop_unknown"]["crop_accuracy"] == 0.5
     assert metrics["crop_check"]["false_alarm_rate"] == 0.5
     assert set(metrics["per_crop_crop_given"]) == {"apple", "tomato"}
+    assert metrics["per_crop_crop_given"]["apple"]["support"] == 1
+    assert metrics["per_crop_crop_given"]["apple"]["crop_check_mismatch_rate"] == 0.0
+    assert metrics["per_crop_crop_given"]["tomato"]["crop_check_mismatch_rate"] == 1.0
     json.dumps(metrics)
 
 
@@ -151,3 +154,43 @@ def test_calibration_error_is_zero_when_confidence_matches_accuracy():
     assert ev.expected_calibration_error(confidence, correct) == pytest.approx(0.0, abs=1e-9)
     overconfident = pd.Series([0.95] * 1000).to_numpy()
     assert ev.expected_calibration_error(overconfident, correct) == pytest.approx(0.25)
+
+
+def test_unified_outputs_write_lab_vs_field_report(classifier, manifest, tmp_path):
+    results = ev.classify_photos(classifier, METADATA, manifest, LABELS, tmp_path)
+    lab_metrics = ev.build_metrics(results, "v-test", "splits_all_38c.csv (split=test)")
+    field_metrics = ev.build_metrics(results, "v-test", "field_benchmark_manifest.csv")
+    unified = ev.build_unified_metrics(lab_metrics, field_metrics, "v-test")
+    out = tmp_path / "unified"
+    ev.write_unified_outputs(results, results, unified, out)
+    saved = json.loads((out / "metrics.json").read_text())
+    assert saved["model"] == "v-test"
+    assert "lab" in saved and "field" in saved
+    report = (out / "lab_vs_field_report.md").read_text()
+    assert "# Lab vs. Field evaluation: v-test" in report
+    assert "## Summary: Lab vs. Field" in report
+    assert "## Per-crop comparison (crop given)" in report
+    assert "## Lab (PlantVillage)" in report
+    assert "## Field (New benchmark)" in report
+    assert "Crop-check mismatch" in report
+    assert len(pd.read_csv(out / "predictions_lab.csv")) == 2
+    assert len(pd.read_csv(out / "predictions_field.csv")) == 2
+
+
+def test_load_lab_manifest_filters_split_and_single_class_crops(tmp_path):
+    csv_path = tmp_path / "splits.csv"
+    pd.DataFrame(
+        [
+            {"path": "a.jpg", "crop": "Apple", "class_id": 0, "split": "test"},
+            {"path": "b.jpg", "crop": "Apple", "class_id": 0, "split": "train"},
+            {"path": "c.jpg", "crop": "Blueberry", "class_id": 4, "split": "test"},
+        ]
+    ).to_csv(csv_path, index=False)
+    loaded = ev.load_lab_manifest(csv_path, LABELS)
+    assert len(loaded) == 1
+    assert loaded.iloc[0]["crop"] == "apple"
+    assert loaded.iloc[0]["source"] == "plantvillage"
+
+
+def test_wrong_crop_for_handles_unknown_crop():
+    assert ev.wrong_crop_for("blueberry", ["apple", "corn"]) == "apple"
